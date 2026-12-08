@@ -2,8 +2,12 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c121c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>泊车大师 · 倒车入库与侧方停车模拟器</title>
   <style>
     :root {
@@ -31,8 +35,25 @@
       --scrollbar-track: #0b1019;
       --scrollbar-thumb: #334155;
 
+      --target-size: 24px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+
       accent-color: var(--accent-color);
       scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    body.force-landscape {
+      --safe-left: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-left, 0px);
     }
 
     @supports not (scrollbar-color: auto) {
@@ -78,16 +99,99 @@
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
       font-size: clamp(0.8125rem, 0.78rem + 0.18vw, 0.9375rem);
       line-height: 1.4;
+      overflow-wrap: break-word;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    h1, h2, h3 { text-wrap: balance; }
+    p, li { text-wrap: pretty; }
+    :where(a, code) { overflow-wrap: anywhere; }
+    button { touch-action: manipulation; }
+
+    :where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), [role="button"], label:has(input[type="checkbox"], input[type="radio"])) {
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+    }
+
+    :where(label:has(input[type="checkbox"], input[type="radio"])) {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    @media (pointer: coarse) {
+      .kbd-hint,
+      .pedal-btn kbd {
+        display: none;
+      }
     }
 
     .app-shell {
+      position: relative;
       display: grid;
-      grid-template-rows: auto 1fr auto;
+      grid-template-rows: auto 1fr auto auto;
       width: 100%;
       height: 100%;
       overflow: hidden;
+    }
+
+    .app-shell.mode-editor-active .dashboard {
+      display: none;
+    }
+
+    /* Mobile Default Landscape Virtual Rotation (when phone is held upright / rotation-locked) */
+    body.force-landscape .app-shell {
+      position: fixed;
+      top: 0;
+      left: 100dvw;
+      width: 100dvh;
+      height: 100dvw;
+      transform-origin: 0 0;
+      transform: rotate(90deg);
+    }
+
+    body.force-landscape dialog:not(.Drawer) {
+      transform: rotate(90deg);
+      max-width: min(460px, 88dvh);
+      max-height: 88dvw;
+    }
+
+    body.force-landscape dialog:not(.Drawer) .dlg-body {
+      max-height: 52dvw;
+    }
+
+    body.mobile-ui.mobile-landscape dialog:not(.Drawer) {
+      max-height: 88dvh;
+    }
+    body.mobile-ui.mobile-landscape dialog:not(.Drawer) .dlg-header {
+      padding: 11px 16px 8px;
+    }
+    body.mobile-ui.mobile-landscape dialog:not(.Drawer) .dlg-header h1 {
+      font-size: 1rem;
+    }
+    body.mobile-ui.mobile-landscape dialog:not(.Drawer) .dlg-body {
+      padding: 10px 16px;
+      gap: 8px;
+      max-height: 52dvh;
+    }
+    body.mobile-ui.mobile-landscape dialog:not(.Drawer) .dlg-footer {
+      padding: 9px 16px 11px;
+    }
+    body.mobile-ui.mobile-landscape .stars-big {
+      font-size: 1.7rem;
+      line-height: 1.1;
+    }
+    body.mobile-ui.mobile-landscape.force-landscape dialog:not(.Drawer) {
+      max-height: 88dvw;
+    }
+    body.mobile-ui.mobile-landscape.force-landscape dialog:not(.Drawer) .dlg-body {
+      max-height: 52dvw;
+    }
+
+    .wheel-pad, .pedal-btn, .mini-btn, .gear-btn, .mob-chip, .gaze-btn {
+      -webkit-touch-callout: none;
     }
 
     /* ============ Top Navigation Bar ============ */
@@ -253,6 +357,8 @@
 
     /* ============ Main Workspace Layout ============ */
     .workspace {
+      position: relative;
+      container: workspace / inline-size;
       display: grid;
       grid-template-columns: 1.25fr 0.95fr;
       width: 100%;
@@ -296,15 +402,17 @@
       background: var(--bg-panel);
       border-left: 1px solid var(--border-subtle);
       overflow-y: auto;
+      scroll-padding-bottom: max(12px, var(--safe-bottom));
       padding: 12px;
       gap: 12px;
       min-height: 0;
     }
 
-    /* ============ Cockpit Pane (1st-Person + Mirrors + Dashboard) ============ */
+    /* ============ Cockpit Pane (1st-Person + Mirrors) ============ */
     .cockpit-pane {
-      display: grid;
-      grid-template-rows: 1fr auto;
+      container: cockpit / size;
+      display: flex;
+      flex-direction: column;
       min-width: 0;
       min-height: 0;
       border-right: 1px solid var(--border-subtle);
@@ -313,8 +421,13 @@
       overflow: hidden;
     }
 
+    .workspace.mode-cockpit .cockpit-pane {
+      border-right: none;
+    }
+
     .windshield-stage {
       position: relative;
+      flex: 1 1 auto;
       width: 100%;
       height: 100%;
       min-height: 0;
@@ -322,26 +435,48 @@
       background: #0b111c;
     }
 
-    /* Driver Gaze Switcher Pill (under center rearview mirror) */
-    .gaze-bar {
+    /* Compact mobile telemetry pill (top-right inside windshield on phones) */
+    .mob-telemetry-pill {
+      display: none;
       position: absolute;
-      top: calc(min(44%, 310px) / 3.1 + 26px);
-      left: 50%;
-      transform: translateX(-50%);
+      top: 6px;
+      right: max(8px, var(--safe-right));
+      z-index: 9;
+      background: rgb(10 15 24 / 0.82);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 4px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      gap: 7px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .mob-telemetry-pill .mob-sep {
+      opacity: 0.35;
+    }
+
+    /* Driver Gaze Switcher Pill (docked cleanly below center rearview mirror inside .mirror-center-wrap) */
+    .gaze-bar {
+      position: relative;
+      margin-top: 6px;
       z-index: 9;
       display: inline-flex;
       align-items: center;
       gap: 3px;
-      background: rgb(9 14 23 / 0.78);
+      background: rgb(9 14 23 / 0.8);
       border: 1px solid var(--border-strong);
       border-radius: 999px;
       padding: 3px 5px;
       backdrop-filter: blur(6px);
       box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
-    }
-
-    .workspace.mode-cockpit .gaze-bar {
-      top: calc(min(34%, 390px) / 3.1 + 26px);
+      pointer-events: auto;
+      white-space: nowrap;
     }
 
     .gaze-btn {
@@ -425,6 +560,20 @@
 
     .workspace.mode-cockpit .mirror-center-wrap {
       width: min(34%, 390px);
+    }
+
+    /* Container-driven mirror sizing so mirrors adapt smoothly to split vs full cockpit */
+    @container cockpit (inline-size < 740px) {
+      .cockpit-hint { display: none; }
+      .mirror-side-wrap { width: min(36%, 220px); }
+      .mirror-center-wrap { width: min(46%, 260px); }
+    }
+
+    @container cockpit (inline-size < 490px) {
+      .park-status-pill { min-width: 106px; font-size: 0.64rem; padding: 3px 6px; }
+      .mob-telemetry-pill { font-size: 0.64rem; padding: 3px 6px; gap: 5px; }
+      .mirror-center-wrap { width: clamp(114px, 26%, 146px); }
+      .mirror-side-wrap { width: clamp(98px, 22%, 126px); }
     }
 
     .workspace.mode-cockpit .backup-cam-wrap {
@@ -951,30 +1100,6 @@
     .mini-mirror-card.center { width: 220px; height: 82px; align-self: flex-start; }
     .mini-mirror-card canvas { width: 100%; height: 100%; display: block; }
 
-    /* Floating compact dashboard when in Pure Top-Down mode */
-    .topdown-bottom-controls {
-      display: none;
-      position: absolute;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgb(11 17 28 / 0.88);
-      border: 1px solid var(--border-strong);
-      backdrop-filter: blur(8px);
-      border-radius: 12px;
-      padding: 7px 14px;
-      gap: 14px;
-      align-items: center;
-      z-index: 9;
-      font-size: 0.78rem;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    .workspace.mode-topdown .topdown-bottom-controls {
-      display: flex;
-    }
-
     /* ============ Custom Level Editor Sidebar ============ */
     .ed-section {
       background: var(--bg-elevated);
@@ -1212,18 +1337,16 @@
       display: inline-flex;
     }
 
+    .workspace.mode-cockpit .replay-badge-overlay {
+      top: calc(min(34cqi, 390px) / 3.1 + 64px);
+    }
+
     .app-shell.is-replaying .pedal-block,
     .app-shell.is-replaying .steer-quick-btns,
     .app-shell.is-replaying .gear-pills,
     .app-shell.is-replaying #wheelPad {
       opacity: 0.5;
       pointer-events: none;
-    }
-
-    .app-shell.is-replaying #tdSteerLeft,
-    .app-shell.is-replaying #tdCenterSteer,
-    .app-shell.is-replaying #tdSteerRight {
-      display: none;
     }
 
     .replay-dot {
@@ -1424,8 +1547,23 @@
       display: flex;
     }
 
-    .app-shell.is-autoparking.mode-topdown-active .topdown-bottom-controls {
-      bottom: 94px;
+    /* Position APA HUD cleanly per view mode (works in default 1st-person cockpit too!) */
+    .workspace.mode-cockpit .apa-hud {
+      top: calc(min(34cqi, 390px) / 3.1 + 64px);
+      bottom: auto;
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%);
+      width: min(560px, 66%);
+      margin-inline: 0;
+    }
+
+    .workspace:not(.mode-cockpit):not(.mode-topdown):not(.mode-editor) .apa-hud {
+      left: auto;
+      right: 12px;
+      bottom: 12px;
+      width: min(520px, calc(43% - 20px));
+      margin-inline: 0;
     }
 
     .apa-hud-top {
@@ -1473,10 +1611,10 @@
       font-weight: 700;
     }
 
-    /* Toast */
+    /* Toast anchored inside app-shell so it automatically follows landscape rotation */
     .toast {
-      position: fixed;
-      bottom: 68px;
+      position: absolute;
+      bottom: max(18px, var(--safe-bottom));
       left: 50%;
       transform: translateX(-50%) translateY(20px);
       background: rgb(15 23 42 / 0.94);
@@ -1489,7 +1627,9 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s, transform 0.2s;
-      z-index: 100;
+      z-index: 120;
+      max-width: min(92%, 520px);
+      text-align: center;
       box-shadow: 0 8px 28px rgb(0 0 0 / 0.6);
     }
 
@@ -1503,23 +1643,833 @@
       to { transform: scale(1.16); }
     }
 
+    /* ============ Compact Mobile Topbar & Slide-In Navigation Drawer ============ */
+    .mobile-topbar {
+      display: none;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mob-bar-left,
+    .mob-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .mob-chip {
+      position: relative;
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      line-height: 1.2;
+      min-block-size: 34px;
+      min-inline-size: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    /* Extend hit target on compact mobile topbar buttons without inflating bar height past 12% */
+    @media (pointer: coarse) {
+      .mob-chip::after {
+        content: "";
+        position: absolute;
+        inset: -5px -3px;
+      }
+      .gaze-btn::after {
+        content: "";
+        position: absolute;
+        inset: -8px -1px;
+      }
+      .mob-chip.icon-only {
+        padding: 4px 8px;
+      }
+    }
+
+    .mob-chip.active {
+      background: rgb(14 165 233 / 0.22);
+      border-color: var(--brand-cyan);
+      color: #e0f2fe;
+    }
+    .mob-chip.accent-purple {
+      background: rgb(167 139 250 / 0.24);
+      border-color: var(--brand-purple);
+      color: #ede9fe;
+    }
+    .mob-chip.accent-amber {
+      background: rgb(245 158 11 / 0.2);
+      border-color: rgb(245 158 11 / 0.6);
+      color: #fde68a;
+    }
+
+    .mob-lvl-label {
+      max-width: 118px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Native Modal Navigation Drawer (scroll-snap swipe-to-dismiss + scroll-driven backdrop) */
+    .Drawer {
+      --drawer-width: min(22.5em, 78dvw, 100dvw - 24px);
+      --drawer-block-size: 100svh;
+      --drawer-backdrop: 0;
+
+      inset: 0;
+      width: auto;
+      height: auto;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      overflow: visible;
+    }
+
+    body.force-landscape .Drawer {
+      --drawer-width: min(22.5em, 74dvh, 100dvh - 24px);
+      --drawer-block-size: 100dvw;
+      inset: auto;
+      top: 0;
+      left: 100dvw;
+      width: 100dvh;
+      height: 100dvw;
+      transform-origin: 0 0;
+      transform: rotate(90deg);
+    }
+
+    .Drawer[open] {
+      display: block;
+    }
+
+    .Drawer::backdrop {
+      background: #000;
+      opacity: calc(var(--drawer-backdrop) / 2);
+      backdrop-filter: none;
+    }
+
+    .Drawer-scroller {
+      position: relative;
+      display: grid;
+      grid-template-columns: var(--drawer-width) 100%;
+      width: 100%;
+      height: 100%;
+      overflow-x: scroll;
+      overflow-y: hidden;
+      overscroll-behavior: none;
+      scrollbar-width: none;
+      scroll-snap-type: x mandatory;
+    }
+
+    .Drawer-scroller::-webkit-scrollbar { display: none; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .Drawer-scroller {
+        scroll-behavior: smooth;
+      }
+    }
+
+    .Drawer-scroller::after {
+      content: '';
+      scroll-snap-align: end;
+      scroll-initial-target: nearest;
+    }
+
+    .Drawer-sheet {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: var(--drawer-block-size);
+      background: linear-gradient(180deg, #131b2a 0%, #0b111c 100%);
+      color: var(--text-primary);
+      border-right: 1px solid var(--border-strong);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-padding-top: max(10px, var(--safe-top));
+      scroll-padding-bottom: max(14px, var(--safe-bottom));
+      scroll-snap-align: start;
+      scrollbar-width: none;
+      padding-top: max(10px, var(--safe-top));
+      padding-left: max(12px, var(--safe-left));
+      padding-right: 12px;
+      padding-bottom: max(14px, var(--safe-bottom));
+      box-shadow: 12px 0 36px rgb(0 0 0 / 0.65);
+    }
+
+    .Drawer-sheet::-webkit-scrollbar { display: none; }
+
+    @supports (animation-timeline: scroll()) {
+      .Drawer {
+        timeline-scope: --drawer-fade;
+        animation: fade-drawer-backdrop linear both;
+        animation-timeline: --drawer-fade;
+      }
+
+      .Drawer-scroller {
+        scroll-timeline: --drawer-fade x;
+      }
+
+      @property --drawer-backdrop {
+        syntax: '<number>';
+        inherits: true;
+        initial-value: 0;
+      }
+
+      @keyframes fade-drawer-backdrop {
+        0% { --drawer-backdrop: 1; }
+        100% { --drawer-backdrop: 0; }
+      }
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .drawer-close-btn {
+      min-inline-size: var(--target-size);
+      min-block-size: var(--target-size);
+      display: inline-grid;
+      place-items: center;
+      font-size: 0.95rem;
+    }
+
+    .drawer-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-bottom: 8px;
+    }
+
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .drawer-sec-title {
+      margin: 0;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .drawer-level-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .drawer-seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .drawer-toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .drawer-chip {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      padding: 6px 8px;
+      border-radius: 9px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      min-block-size: var(--target-size);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+
+    .drawer-chip.active {
+      background: rgb(14 165 233 / 0.2);
+      border-color: var(--brand-cyan);
+      color: #e0f2fe;
+    }
+
+    .drawer-chip.custom-tab.active {
+      background: rgb(167 139 250 / 0.22);
+      border-color: var(--brand-purple);
+      color: #ede9fe;
+    }
+
+    .drawer-chip.accent-amber {
+      background: rgb(245 158 11 / 0.18);
+      border-color: rgb(245 158 11 / 0.55);
+      color: #fde68a;
+    }
+
+    /* ============ Mobile Adaptive Driving UI (Default Landscape-First!) ============ */
+    body.mobile-ui .topbar {
+      padding: max(4px, var(--safe-top)) max(8px, var(--safe-right)) 4px max(8px, var(--safe-left));
+      min-height: 40px;
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+
+    body.mobile-ui .topbar > .brand,
+    body.mobile-ui .topbar > .level-bar,
+    body.mobile-ui .topbar > .toolbar-right {
+      display: none;
+    }
+
+    body.mobile-ui .mobile-topbar {
+      display: flex;
+    }
+
+    body.mobile-ui .cockpit-hint {
+      display: none;
+    }
+
+    body.mobile-ui .mob-telemetry-pill {
+      display: inline-flex;
+    }
+
+    /* Landscape Mobile Cockpit: full-bleed windshield + real-car mirror positions + floating thumb deck */
+    body.mobile-ui.mobile-landscape .app-shell {
+      grid-template-rows: auto 1fr auto;
+    }
+
+    body.mobile-ui.mobile-landscape .park-status-pill {
+      top: 6px;
+      left: max(8px, var(--safe-left));
+      right: auto;
+      padding: 4px 8px;
+      font-size: 0.68rem;
+      min-width: 126px;
+      gap: 2px;
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-center-wrap {
+      top: 3px;
+      width: clamp(142px, 21%, 184px);
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-stalk {
+      height: 4px;
+      width: 12px;
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-center-housing {
+      aspect-ratio: 3.5 / 1;
+      border-width: 2px;
+      border-radius: 10px 10px 14px 14px;
+    }
+
+    body.mobile-ui.mobile-landscape .gaze-bar {
+      margin-top: 4px;
+      padding: 2px 4px;
+      gap: 2px;
+    }
+
+    body.mobile-ui.mobile-landscape .gaze-btn {
+      position: relative;
+      padding: 3px 8px;
+      font-size: 0.68rem;
+      min-block-size: 28px;
+      min-inline-size: 42px;
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-side-wrap {
+      top: 56px;
+      bottom: auto;
+      width: clamp(118px, 18%, 168px);
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-side-wrap.left {
+      left: max(8px, var(--safe-left));
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-side-wrap.right {
+      right: max(8px, var(--safe-right));
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-side-housing {
+      border-width: 2.5px;
+      aspect-ratio: 1.65 / 1;
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-etched {
+      display: none;
+    }
+
+    body.mobile-ui.mobile-landscape .mirror-label {
+      font-size: 0.58rem;
+      padding: 1px 5px;
+      top: 3px;
+      left: 5px;
+    }
+
+    body.mobile-ui.mobile-landscape .backup-cam-wrap {
+      bottom: max(6px, var(--safe-bottom));
+      width: clamp(120px, 18%, 168px);
+      opacity: 0;
+      transform: translateX(-50%) scale(0.92);
+    }
+
+    body.mobile-ui.mobile-landscape .backup-cam-wrap.active {
+      opacity: 0.96;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* Floating Ergonomic Thumb Controls (Left: Rotary Wheel + Quick Steer, Right: P/R/D + Pedals) */
+    body.mobile-ui.mobile-landscape .dashboard {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      grid-template-rows: auto auto;
+      align-items: end;
+      gap: 5px 8px;
+      padding: 0 max(10px, var(--safe-right)) max(8px, var(--safe-bottom)) max(10px, var(--safe-left));
+      background: none;
+      border-top: none;
+      min-height: 0;
+      pointer-events: none;
+      z-index: 16;
+    }
+
+    body.mobile-ui.mobile-landscape .steer-block {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    body.mobile-ui.mobile-landscape .wheel-pad {
+      width: clamp(86px, 24vmin, 108px);
+      height: clamp(86px, 24vmin, 108px);
+      background: rgb(8 13 22 / 0.62);
+      border: 1.5px solid rgb(148 163 184 / 0.32);
+      border-radius: 50%;
+      padding: 4px;
+      backdrop-filter: blur(5px);
+      box-shadow: 0 8px 22px rgb(0 0 0 / 0.55);
+    }
+
+    body.mobile-ui.mobile-landscape .steer-meta {
+      gap: 4px;
+    }
+
+    body.mobile-ui.mobile-landscape .steer-readout {
+      min-width: 0;
+      font-size: 0.68rem;
+      background: rgb(8 13 22 / 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 2px 6px;
+      text-align: center;
+      backdrop-filter: blur(4px);
+    }
+
+    body.mobile-ui.mobile-landscape .steer-quick-btns.secondary-row {
+      display: none;
+    }
+
+    body.mobile-ui.mobile-landscape .steer-quick-btns {
+      gap: 4px;
+    }
+
+    body.mobile-ui.mobile-landscape .steer-quick-btns .mini-btn {
+      position: relative;
+      padding: 5px 7px;
+      min-block-size: 40px;
+      min-inline-size: 44px;
+      font-size: 0.7rem;
+      background: rgb(15 23 38 / 0.82);
+      backdrop-filter: blur(4px);
+    }
+
+    body.mobile-ui.mobile-landscape .cluster {
+      grid-column: 3;
+      grid-row: 1;
+      justify-content: flex-end;
+      gap: 0;
+      pointer-events: auto;
+    }
+
+    body.mobile-ui.mobile-landscape .speed-card,
+    body.mobile-ui.mobile-landscape .radar-mini,
+    body.mobile-ui.mobile-landscape .gear-hint-text {
+      display: none;
+    }
+
+    body.mobile-ui.mobile-landscape .gear-pills {
+      background: rgb(8 13 22 / 0.78);
+      backdrop-filter: blur(5px);
+      border-color: var(--border-strong);
+      padding: 2px;
+      gap: 3px;
+    }
+
+    body.mobile-ui.mobile-landscape .gear-btn {
+      position: relative;
+      width: 40px;
+      height: 34px;
+      min-block-size: 34px;
+      min-inline-size: 40px;
+      font-size: 0.82rem;
+    }
+    @media (pointer: coarse) {
+      body.mobile-ui.mobile-landscape .gear-btn::after {
+        content: "";
+        position: absolute;
+        inset: -5px -2px;
+      }
+      body.mobile-ui.mobile-landscape .steer-quick-btns .mini-btn::after {
+        content: "";
+        position: absolute;
+        inset: -2px 0;
+      }
+    }
+
+    body.mobile-ui.mobile-landscape .pedal-block {
+      grid-column: 3;
+      grid-row: 2;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    body.mobile-ui.mobile-landscape .pedal-btn {
+      min-width: 52px;
+      height: 68px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      border-radius: 11px;
+      background: linear-gradient(180deg, rgb(31 42 61 / 0.84) 0%, rgb(15 23 36 / 0.88) 100%);
+      backdrop-filter: blur(5px);
+      box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+    }
+
+    body.mobile-ui.mobile-landscape .pedal-btn.fwd { border-color: rgb(34 197 94 / 0.5); }
+    body.mobile-ui.mobile-landscape .pedal-btn.rev { border-color: rgb(239 68 68 / 0.5); }
+    body.mobile-ui.mobile-landscape .pedal-btn.brk { border-color: rgb(245 158 11 / 0.5); }
+
+    /* Mobile Landscape Split & Top-Down & Editor refinements */
+    body.mobile-ui.mobile-landscape .workspace {
+      grid-template-columns: 1.28fr 0.72fr;
+      grid-template-rows: 1fr;
+    }
+    body.mobile-ui.mobile-landscape .workspace.mode-cockpit,
+    body.mobile-ui.mobile-landscape .workspace.mode-topdown {
+      grid-template-columns: 1fr;
+    }
+    body.mobile-ui.mobile-landscape .workspace.mode-editor {
+      grid-template-columns: 1fr 242px;
+      grid-template-rows: 1fr;
+    }
+    body.mobile-ui.mobile-landscape .editor-pane {
+      padding: 8px;
+      gap: 8px;
+      padding-right: max(8px, var(--safe-right));
+      padding-bottom: max(10px, var(--safe-bottom));
+    }
+    body.mobile-ui.mobile-landscape .ed-section {
+      padding: 7px;
+      gap: 6px;
+    }
+    body.mobile-ui.mobile-landscape .tool-card {
+      padding: 6px 4px;
+      font-size: 0.72rem;
+      min-block-size: 36px;
+    }
+    body.mobile-ui.mobile-landscape .ed-hint-box {
+      display: none;
+    }
+
+    body.mobile-ui.mobile-landscape .floating-mirrors-bar {
+      top: 38px;
+      gap: 6px;
+    }
+    body.mobile-ui.mobile-landscape .mini-mirror-card.side {
+      width: 112px;
+      height: 64px;
+    }
+    body.mobile-ui.mobile-landscape .mini-mirror-card.center {
+      width: 130px;
+      height: 46px;
+    }
+    body.mobile-ui.mobile-landscape .topdown-hud-top {
+      top: 6px;
+      left: max(8px, var(--safe-left));
+      right: max(8px, var(--safe-right));
+    }
+    body.mobile-ui.mobile-landscape .pane-tag {
+      padding: 3px 7px;
+      font-size: 0.68rem;
+    }
+
+    /* Mobile Landscape APA HUD & Replay Bar */
+    body.mobile-ui.mobile-landscape .workspace.mode-cockpit .replay-badge-overlay {
+      top: calc(clamp(142px, 21cqi, 184px) / 3.5 + 48px);
+      font-size: 0.66rem;
+      padding: 2px 8px;
+    }
+    body.mobile-ui.mobile-landscape .workspace .apa-hud {
+      top: calc(clamp(142px, 21cqi, 184px) / 3.5 + 48px);
+      bottom: auto;
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%);
+      width: min(410px, 56%);
+      padding: 5px 8px;
+      gap: 4px;
+      border-radius: 10px;
+    }
+    body.mobile-ui.mobile-landscape .workspace.mode-topdown .apa-hud {
+      top: auto;
+      bottom: max(8px, var(--safe-bottom));
+      width: min(420px, 54%);
+    }
+    body.mobile-ui.mobile-landscape .apa-hud-top {
+      font-size: 0.68rem;
+    }
+    body.mobile-ui.mobile-landscape .apa-hud-sub {
+      font-size: 0.65rem;
+    }
+    body.mobile-ui.mobile-landscape .apa-steps {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 1px;
+    }
+    body.mobile-ui.mobile-landscape .apa-steps::-webkit-scrollbar { display: none; }
+    body.mobile-ui.mobile-landscape .apa-step-chip {
+      font-size: 0.64rem;
+      padding: 2px 6px;
+    }
+
+    body.mobile-ui.mobile-landscape .app-shell.is-replaying .pedal-block,
+    body.mobile-ui.mobile-landscape .app-shell.is-replaying .cluster,
+    body.mobile-ui.mobile-landscape .app-shell.is-replaying .steer-meta {
+      display: none;
+    }
+    body.mobile-ui.mobile-landscape .app-shell.is-replaying .dashboard {
+      bottom: 50px;
+    }
+    body.mobile-ui.mobile-landscape .app-shell.is-replaying .wheel-pad {
+      width: 68px;
+      height: 68px;
+    }
+    body.mobile-ui.mobile-landscape .replay-toolbar {
+      padding: 5px max(10px, var(--safe-right)) max(5px, var(--safe-bottom)) max(10px, var(--safe-left));
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      justify-content: flex-start;
+    }
+    body.mobile-ui.mobile-landscape .rt-btn {
+      min-inline-size: 36px;
+      min-block-size: 36px;
+      padding: 4px 8px;
+      font-size: 0.72rem;
+    }
+    body.mobile-ui.mobile-landscape .replay-scrubber-wrap {
+      flex: 1 1 140px;
+      min-width: 120px;
+      gap: 6px;
+    }
+    body.mobile-ui.mobile-landscape .replay-time-text {
+      font-size: 0.68rem;
+      min-width: 84px;
+    }
+
+    /* Mobile Portrait Fallback (only when user explicitly toggles off default landscape) */
+    body.mobile-ui.mobile-portrait #btnMobMirrorTilt,
+    body.mobile-ui.mobile-portrait #btnMobFullscreen {
+      display: none;
+    }
+    body.mobile-ui.mobile-portrait .mob-lvl-label {
+      max-width: 86px;
+    }
+    body.mobile-ui.mobile-portrait .workspace {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1.15fr 0.85fr;
+    }
+    body.mobile-ui.mobile-portrait .workspace.mode-cockpit,
+    body.mobile-ui.mobile-portrait .workspace.mode-topdown {
+      grid-template-rows: 1fr;
+    }
+    body.mobile-ui.mobile-portrait .workspace.mode-editor {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 250px;
+    }
+    body.mobile-ui.mobile-portrait .cockpit-pane {
+      border-right: none;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    body.mobile-ui.mobile-portrait .editor-pane {
+      border-left: none;
+      border-top: 1px solid var(--border-subtle);
+    }
+    body.mobile-ui.mobile-portrait .park-status-pill {
+      top: 6px;
+      left: 8px;
+      right: auto;
+      min-width: 112px;
+      padding: 4px 7px;
+      font-size: 0.66rem;
+    }
+    body.mobile-ui.mobile-portrait .mirror-center-wrap {
+      top: 52px;
+      width: min(56%, 210px);
+    }
+    body.mobile-ui.mobile-portrait .workspace.mode-cockpit .replay-badge-overlay,
+    body.mobile-ui.mobile-portrait .workspace.mode-cockpit .apa-hud {
+      top: 168px;
+      width: min(94%, 360px);
+    }
+    body.mobile-ui.mobile-portrait .mirror-side-wrap {
+      width: 31%;
+      bottom: 10px;
+    }
+    body.mobile-ui.mobile-portrait .mirror-side-wrap.left {
+      left: 6px;
+    }
+    body.mobile-ui.mobile-portrait .mirror-side-wrap.right {
+      right: 6px;
+    }
+    body.mobile-ui.mobile-portrait .mirror-etched {
+      display: none;
+    }
+    body.mobile-ui.mobile-portrait .backup-cam-wrap {
+      width: 28%;
+      bottom: 10px;
+    }
+    body.mobile-ui.mobile-portrait .dashboard {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      grid-template-rows: auto auto;
+      align-items: center;
+      gap: 8px 10px;
+      padding: 8px 10px max(10px, var(--safe-bottom));
+      min-height: 0;
+    }
+    body.mobile-ui.mobile-portrait .speed-card,
+    body.mobile-ui.mobile-portrait .radar-mini,
+    body.mobile-ui.mobile-portrait .gear-hint-text,
+    body.mobile-ui.mobile-portrait .steer-quick-btns.secondary-row {
+      display: none;
+    }
+    body.mobile-ui.mobile-portrait .steer-block {
+      display: contents;
+    }
+    body.mobile-ui.mobile-portrait .steer-meta {
+      grid-column: 1;
+      grid-row: 1;
+      gap: 3px;
+    }
+    body.mobile-ui.mobile-portrait .wheel-pad {
+      grid-column: 1;
+      grid-row: 2;
+      justify-self: center;
+      width: 82px;
+      height: 82px;
+    }
+    body.mobile-ui.mobile-portrait .steer-readout {
+      min-width: 0;
+      font-size: 0.72rem;
+    }
+    body.mobile-ui.mobile-portrait .steer-quick-btns {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+    body.mobile-ui.mobile-portrait .steer-quick-btns .mini-btn {
+      padding: 4px 7px;
+      font-size: 0.7rem;
+      min-block-size: 36px;
+      min-inline-size: 42px;
+    }
+    body.mobile-ui.mobile-portrait .cluster {
+      grid-column: 2;
+      grid-row: 1;
+      justify-content: flex-end;
+      align-self: end;
+      gap: 0;
+    }
+    body.mobile-ui.mobile-portrait .pedal-block {
+      grid-column: 2;
+      grid-row: 2;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    body.mobile-ui.mobile-portrait .pedal-btn {
+      height: 62px;
+      min-width: 54px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+    }
+    body.mobile-ui .app-shell.mode-editor-active .dashboard {
+      display: none;
+    }
+    body.mobile-ui.mobile-portrait .floating-mirrors-bar {
+      top: 42px;
+      gap: 5px;
+    }
+    body.mobile-ui.mobile-portrait .mini-mirror-card.side {
+      width: 108px;
+      height: 64px;
+    }
+    body.mobile-ui.mobile-portrait .mini-mirror-card.center {
+      width: 118px;
+      height: 46px;
+    }
+
+    /* Narrow Desktop Window Responsive Fallback (non-mobile-ui) */
     @media (max-width: 980px) {
-      .workspace {
+      body:not(.mobile-ui) .workspace {
         grid-template-columns: 1fr;
         grid-template-rows: 1.15fr 0.85fr;
       }
-      .workspace.mode-cockpit { grid-template-rows: 1fr; }
-      .workspace.mode-topdown { grid-template-rows: 1fr; }
-      .workspace.mode-editor {
+      body:not(.mobile-ui) .workspace.mode-cockpit,
+      body:not(.mobile-ui) .workspace.mode-topdown { grid-template-rows: 1fr; }
+      body:not(.mobile-ui) .workspace.mode-editor {
         grid-template-columns: 1fr;
         grid-template-rows: 1fr 270px;
       }
-      .cockpit-pane { border-right: none; border-bottom: 1px solid var(--border-subtle); }
-      .editor-pane { border-left: none; border-top: 1px solid var(--border-subtle); }
-      .cockpit-hint { display: none; }
-      .dashboard { gap: 8px; padding: 6px 8px; min-height: 92px; }
-      .wheel-pad { width: 64px; height: 64px; }
-      .pedal-btn { height: 52px; min-width: 48px; padding: 6px 8px; }
+      body:not(.mobile-ui) .cockpit-pane { border-right: none; border-bottom: 1px solid var(--border-subtle); }
+      body:not(.mobile-ui) .editor-pane { border-left: none; border-top: 1px solid var(--border-subtle); }
+      body:not(.mobile-ui) .cockpit-hint { display: none; }
+      body:not(.mobile-ui) .dashboard { gap: 8px; padding: 6px 8px; min-height: 92px; }
+      body:not(.mobile-ui) .wheel-pad { width: 68px; height: 68px; }
+      body:not(.mobile-ui) .pedal-btn { height: 54px; min-width: 48px; padding: 6px 8px; }
     }
   </style>
 </head>
@@ -1527,6 +2477,26 @@
   <div class="app-shell" id="appShell">
     <!-- Top Header -->
     <header class="topbar">
+      <!-- Compact Mobile Single-Row Topbar (< 12% viewport height) -->
+      <div class="mobile-topbar" id="mobileTopbar">
+        <div class="mob-bar-left">
+          <button type="button" class="mob-chip" id="btnMobileMenu" aria-label="打开关卡与设置菜单" aria-expanded="false" aria-controls="mobileDrawer">
+            <span aria-hidden="true">☰</span>
+            <span class="mob-lvl-label" id="mobLevelLabel">第1关 倒车入库</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <button type="button" class="mob-chip active" id="btnMobViewCycle" aria-label="切换视角模式">👁 第一视角</button>
+        </div>
+        <div class="mob-bar-right">
+          <button type="button" class="mob-chip accent-amber" id="btnMobBackEdit" style="display:none">✏️ 编辑</button>
+          <button type="button" class="mob-chip active" id="btnMobReplay" style="display:none">🎬 回放</button>
+          <button type="button" class="mob-chip" id="btnMobAutoPark" aria-label="启动或取消自动泊车">🤖 自动</button>
+          <button type="button" class="mob-chip" id="btnMobMirrorTilt" aria-label="切换外后视镜下翻">🪞 下翻</button>
+          <button type="button" class="mob-chip icon-only" id="btnMobReset" aria-label="重置当前关卡"><span aria-hidden="true">↺</span></button>
+          <button type="button" class="mob-chip icon-only" id="btnMobFullscreen" aria-label="切换全屏横屏"><span aria-hidden="true">⛶</span></button>
+        </div>
+      </div>
+
       <div class="brand">
         <div class="brand-icon">P</div>
         <div>
@@ -1541,11 +2511,13 @@
 
       <div class="toolbar-right">
         <div class="seg-group" role="group" aria-label="视角模式" id="viewModeGroup">
-          <button type="button" class="seg-btn active" data-view="split" title="第一视角驾驶舱 + 俯视第三视角联动 (1)">双视角</button>
-          <button type="button" class="seg-btn" data-view="cockpit" title="纯车内第一视角 + 三块后视镜 (2)">车内第一视角</button>
+          <button type="button" class="seg-btn active" data-view="cockpit" title="纯车内第一视角 + 三块后视镜 (1)">车内第一视角</button>
+          <button type="button" class="seg-btn" data-view="split" title="第一视角驾驶舱 + 俯视第三视角联动 (2)">双视角</button>
           <button type="button" class="seg-btn" data-view="topdown" title="纯俯视第三视角 + 顶部悬浮后视镜 (3)">俯视第三视角</button>
         </div>
 
+        <button type="button" class="pill-btn accent-amber" id="btnBackToEdit" style="display:none">✏️ 返回编辑</button>
+        <button type="button" class="pill-btn active" id="btnOpenReplay" style="display:none" title="回放刚刚的泊车全过程">🎬 回放过程</button>
         <button type="button" class="pill-btn" id="btnAutoPark" title="启动自动驾驶 Hybrid A* + Reeds-Shepp 最优泊车演示 (T)">🤖 自动泊车</button>
         <button type="button" class="pill-btn" id="btnMirrorTilt" title="倒车时外后视镜向下翻折，看清后轮与停车线 (M)">镜面下翻</button>
         <button type="button" class="pill-btn active" id="btnGuideLines" title="显示俯视图预测倒车轨迹线 (G)">轨迹线</button>
@@ -1555,13 +2527,13 @@
     </header>
 
     <!-- Main Split / Single / Editor Workspace -->
-    <main class="workspace" id="workspace">
+    <main class="workspace mode-cockpit" id="workspace">
       <!-- LEFT: First-Person In-Car Cockpit with 3 Real Mirrors -->
       <section class="cockpit-pane" aria-label="车内第一视角与后视镜">
         <div class="windshield-stage" id="windshieldStage">
           <canvas id="windshieldCanvas" title="左右拖动画面可自由转头观察左右车窗与后窗，双击回正"></canvas>
 
-          <!-- Level Hint -->
+          <!-- Level Hint (Desktop) -->
           <div class="cockpit-hint" id="cockpitHint">
             <strong id="hintTitle">第 1 关</strong>
             <span id="hintDesc"></span>
@@ -1580,21 +2552,28 @@
             <div class="park-hold-bar"><div class="park-hold-fill" id="parkHoldFill"></div></div>
           </div>
 
-          <!-- Interior Center Rearview Mirror -->
+          <!-- Compact Mobile Telemetry Pill (Top-Right) -->
+          <div class="mob-telemetry-pill" id="mobTelemetryPill" aria-label="车速与雷达状态">
+            <span id="mobSpeed">0.0 km/h</span>
+            <span class="mob-sep">|</span>
+            <span id="mobRadar" style="color:var(--brand-emerald)">雷达 &gt;2.5m</span>
+            <span class="mob-sep">|</span>
+            <span id="mobBumps" style="color:var(--brand-emerald)">0蹭</span>
+          </div>
+
+          <!-- Interior Center Rearview Mirror + Driver Head-Turn Gaze Switcher -->
           <div class="mirror-center-wrap">
             <div class="mirror-stalk"></div>
             <div class="mirror-center-housing">
               <canvas id="centerMirrorCanvas"></canvas>
               <span class="mirror-label">车内后视镜</span>
             </div>
-          </div>
-
-          <!-- Driver Head-Turn / Side Window Gaze Switcher -->
-          <div class="gaze-bar" role="group" aria-label="驾驶舱转头看车窗" id="gazeBar">
-            <button type="button" class="gaze-btn" data-gaze="-74" title="向左转头观察左前车窗 (Q)">⟲ 左窗 Q</button>
-            <button type="button" class="gaze-btn active" data-gaze="0" title="正视前挡风+左右全景侧窗 (F)">正视</button>
-            <button type="button" class="gaze-btn" data-gaze="74" title="向右转头观察右前车窗 (E)">右窗 E ⟳</button>
-            <button type="button" class="gaze-btn" data-gaze="180" title="回头透过后挡风玻璃观察正后方 (B)">后窗 B</button>
+            <div class="gaze-bar" role="group" aria-label="驾驶舱转头看车窗" id="gazeBar">
+              <button type="button" class="gaze-btn" data-gaze="-74" title="向左转头观察左前车窗 (Q)">⟲ 左窗<span class="kbd-hint"> Q</span></button>
+              <button type="button" class="gaze-btn active" data-gaze="0" title="正视前挡风+左右全景侧窗 (F)">正视</button>
+              <button type="button" class="gaze-btn" data-gaze="74" title="向右转头观察右前车窗 (E)">右窗<span class="kbd-hint"> E</span> ⟳</button>
+              <button type="button" class="gaze-btn" data-gaze="180" title="回头透过后挡风玻璃观察正后方 (B)">后窗<span class="kbd-hint"> B</span></button>
+            </div>
           </div>
 
           <!-- Left Side Mirror -->
@@ -1627,88 +2606,6 @@
           <!-- Collision red flash -->
           <div class="crash-flash" id="crashFlash"></div>
         </div>
-
-        <!-- Bottom Cockpit Dashboard Controls -->
-        <div class="dashboard">
-          <!-- Steering Wheel & Quick Steer -->
-          <div class="steer-block">
-            <div class="wheel-pad" id="wheelPad" title="左右拖动打方向盘，或按 A/D、←/→">
-              <svg class="wheel-svg" id="wheelSvg" viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="42" fill="none" stroke="#1e293b" stroke-width="11"/>
-                <circle cx="50" cy="50" r="42" fill="none" stroke="#334155" stroke-width="8"/>
-                <!-- Top 12-o'clock red centering marker -->
-                <path d="M 46 8 L 54 8 L 53 16 L 47 16 Z" fill="#ef4444"/>
-                <!-- Spokes -->
-                <path d="M 14 50 L 38 50 M 62 50 L 86 50 M 50 62 L 50 86" stroke="#475569" stroke-width="7" stroke-linecap="round"/>
-                <!-- Hub -->
-                <circle cx="50" cy="50" r="14" fill="#0f172a" stroke="#64748b" stroke-width="2.5"/>
-                <circle cx="50" cy="50" r="5" fill="#38bdf8"/>
-              </svg>
-            </div>
-            <div class="steer-meta">
-              <div class="steer-readout" id="steerReadout">回正 0.0 圈</div>
-              <div class="steer-quick-btns">
-                <button type="button" class="mini-btn" id="btnSteerLeft" title="左打死">⟲ 左满</button>
-                <button type="button" class="mini-btn" id="btnSteerCenter" title="一键回正 (C)">回正 C</button>
-                <button type="button" class="mini-btn" id="btnSteerRight" title="右打死">右满 ⟳</button>
-              </div>
-              <div class="steer-quick-btns">
-                <button type="button" class="mini-btn" id="btnAutoCenter" title="切换方向盘保持角度(拟真)或松手自动回正">保持舵角</button>
-                <button type="button" class="mini-btn" id="btnReset" title="重置当前关卡 (R)">↺ 重置</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Center Instrument Cluster -->
-          <div class="cluster">
-            <div class="gear-box">
-              <div class="gear-pills" role="group" aria-label="档位选择">
-                <button type="button" class="gear-btn" data-gear="P" title="驻车档 (完全停稳入库)">P</button>
-                <button type="button" class="gear-btn active" data-gear="R" title="倒车档">R</button>
-                <button type="button" class="gear-btn" data-gear="D" title="前进档">D</button>
-              </div>
-              <span style="font-size:0.66rem;color:var(--text-muted)">W前进 / S倒车自动切换</span>
-            </div>
-
-            <div class="speed-card">
-              <div class="metric-col">
-                <span class="metric-val" id="hudSpeed">0.0</span>
-                <span class="metric-lbl">km/h</span>
-              </div>
-              <div class="metric-col">
-                <span class="metric-val" id="hudTimer">00:00</span>
-                <span class="metric-lbl">用时</span>
-              </div>
-              <div class="metric-col">
-                <span class="metric-val" id="hudBumps" style="color:var(--brand-emerald)">0</span>
-                <span class="metric-lbl">剐蹭</span>
-              </div>
-            </div>
-
-            <div class="radar-mini" title="全车六点超声波雷达最近障碍距离">
-              <svg width="26" height="42" viewBox="0 0 26 42" aria-hidden="true">
-                <rect x="6" y="8" width="14" height="26" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
-                <path id="radFL" d="M 3 10 Q 5 4 10 3" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
-                <path id="radFC" d="M 10 2 L 16 2" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
-                <path id="radFR" d="M 16 3 Q 21 4 23 10" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
-                <path id="radRL" d="M 3 32 Q 5 38 10 39" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
-                <path id="radRC" d="M 10 40 L 16 40" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
-                <path id="radRR" d="M 16 39 Q 21 38 23 32" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
-              </svg>
-              <div>
-                <div style="font-size:0.65rem;color:var(--text-muted)">最近雷达</div>
-                <div class="radar-dist" id="hudRadarDist" style="color:var(--brand-emerald)">&gt;2.5m</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Touch / Mouse Pedals -->
-          <div class="pedal-block">
-            <button type="button" class="pedal-btn fwd" id="pedalFwd">前进<kbd>W / ↑</kbd></button>
-            <button type="button" class="pedal-btn brk" id="pedalBrk">刹车<kbd>Space</kbd></button>
-            <button type="button" class="pedal-btn rev" id="pedalRev">倒车<kbd>S / ↓</kbd></button>
-          </div>
-        </div>
       </section>
 
       <!-- RIGHT: Top-Down 3rd-Person View (Also Editor Canvas!) -->
@@ -1716,33 +2613,14 @@
         <div class="topdown-hud-top">
           <div class="pane-tag" id="topdownTag">🛰️ 俯视第三视角 · 全景</div>
           <div class="pane-actions">
-            <button type="button" class="pill-btn accent-amber" id="btnBackToEdit" style="display:none">✏️ 返回编辑布局</button>
-            <button type="button" class="pill-btn active" id="btnOpenReplay" style="display:none" title="回放刚刚的泊车全过程 (P)">🎬 回放过程</button>
             <button type="button" class="pill-btn" id="btnCamFollow" title="切换全景俯视 / 车体放大跟随">🔍 放大跟随</button>
             <button type="button" class="pill-btn" id="btnResetTop" title="重置本关 (R)">↺ 重置</button>
           </div>
         </div>
 
-        <div class="replay-badge-overlay" id="replayBadgeOverlay">
-          <span class="replay-dot" aria-hidden="true"></span>
-          <span>正在回放泊车全过程 · 可自由切换视角与后视镜下翻</span>
-        </div>
-
         <div class="replay-legend" id="replayLegend">
           <span><i class="legend-swatch" style="background:#38bdf8"></i>倒车轨迹 (R)</span>
           <span><i class="legend-swatch" style="background:#22c55e"></i>前进轨迹 (D)</span>
-        </div>
-
-        <!-- Auto-Park Strategy Commentary Overlay -->
-        <div class="apa-hud" id="apaHud" role="status" aria-live="polite">
-          <div class="apa-hud-top">
-            <div>
-              <span>🤖 自动泊车 (Hybrid A* + Reeds-Shepp)</span>
-              <span class="apa-hud-sub" id="apaStatusText" style="margin-left:8px">正在规划最优路径...</span>
-            </div>
-            <button type="button" class="mini-btn" id="btnApaCancel" style="border-color:rgb(239 68 68 / 0.55);color:#fecaca">✋ 人工接管</button>
-          </div>
-          <div class="apa-steps" id="apaStepsList"></div>
         </div>
 
         <!-- Floating Mirrors when in Pure Top-Down mode -->
@@ -1762,21 +2640,24 @@
         </div>
 
         <canvas id="topdownCanvas"></canvas>
-
-        <!-- Compact telemetry bar when in Pure Top-Down mode -->
-        <div class="topdown-bottom-controls" id="topdownBottomBar">
-          <span id="tdGear" style="font-weight:800;color:var(--brand-cyan)">R 档</span>
-          <span id="tdSteer">回正 0.0 圈</span>
-          <span id="tdSpeed">0.0 km/h</span>
-          <span id="tdRadar">雷达 &gt;2.5m</span>
-          <span id="tdAlign">车位外</span>
-          <div style="display:flex;gap:4px">
-            <button type="button" class="mini-btn" id="tdSteerLeft">⟲ 左满</button>
-            <button type="button" class="mini-btn" id="tdCenterSteer">回正 C</button>
-            <button type="button" class="mini-btn" id="tdSteerRight">右满 ⟳</button>
-          </div>
-        </div>
       </section>
+
+      <!-- Shared Overlays (Visible across First-Person, Split, and Top-Down views!) -->
+      <div class="replay-badge-overlay" id="replayBadgeOverlay">
+        <span class="replay-dot" aria-hidden="true"></span>
+        <span>正在回放泊车全过程 · 可自由切换视角与后视镜下翻</span>
+      </div>
+
+      <div class="apa-hud" id="apaHud" role="status" aria-live="polite">
+        <div class="apa-hud-top">
+          <div>
+            <span>🤖 自动泊车</span>
+            <span class="apa-hud-sub" id="apaStatusText" style="margin-left:6px">正在规划最优路径...</span>
+          </div>
+          <button type="button" class="mini-btn" id="btnApaCancel" style="border-color:rgb(239 68 68 / 0.55);color:#fecaca">✋ 接管</button>
+        </div>
+        <div class="apa-steps" id="apaStepsList"></div>
+      </div>
 
       <!-- CUSTOM EDITOR SIDEBAR (Only shown in Custom Edit Mode) -->
       <aside class="editor-pane" id="editorPane" aria-label="自定义关卡编辑器">
@@ -1886,6 +2767,88 @@
       </aside>
     </main>
 
+    <!-- Unified Driving Controls Dashboard (Docked bottom bar on Desktop, floating ergonomic thumb deck on Mobile Landscape) -->
+    <div class="dashboard" id="dashboardBar">
+      <!-- Steering Wheel & Quick Steer -->
+      <div class="steer-block">
+        <div class="wheel-pad" id="wheelPad" title="旋转或左右拖动打方向盘，或按 A/D、←/→" aria-label="虚拟方向盘">
+          <svg class="wheel-svg" id="wheelSvg" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#1e293b" stroke-width="11"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#334155" stroke-width="8"/>
+            <!-- Top 12-o'clock red centering marker -->
+            <path d="M 46 8 L 54 8 L 53 16 L 47 16 Z" fill="#ef4444"/>
+            <!-- Spokes -->
+            <path d="M 14 50 L 38 50 M 62 50 L 86 50 M 50 62 L 50 86" stroke="#475569" stroke-width="7" stroke-linecap="round"/>
+            <!-- Hub -->
+            <circle cx="50" cy="50" r="14" fill="#0f172a" stroke="#64748b" stroke-width="2.5"/>
+            <circle cx="50" cy="50" r="5" fill="#38bdf8"/>
+          </svg>
+        </div>
+        <div class="steer-meta">
+          <div class="steer-readout" id="steerReadout">回正 0.0 圈</div>
+          <div class="steer-quick-btns">
+            <button type="button" class="mini-btn" id="btnSteerLeft" title="左打死">⟲ 左满</button>
+            <button type="button" class="mini-btn" id="btnSteerCenter" title="一键回正 (C)">回正<span class="kbd-hint"> C</span></button>
+            <button type="button" class="mini-btn" id="btnSteerRight" title="右打死">右满 ⟳</button>
+          </div>
+          <div class="steer-quick-btns secondary-row">
+            <button type="button" class="mini-btn" id="btnAutoCenter" title="切换方向盘保持角度(拟真)或松手自动回正">保持舵角</button>
+            <button type="button" class="mini-btn" id="btnReset" title="重置当前关卡 (R)">↺ 重置</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Instrument Cluster -->
+      <div class="cluster">
+        <div class="gear-box">
+          <div class="gear-pills" role="group" aria-label="档位选择">
+            <button type="button" class="gear-btn" data-gear="P" title="驻车档 (完全停稳入库)">P</button>
+            <button type="button" class="gear-btn active" data-gear="R" title="倒车档">R</button>
+            <button type="button" class="gear-btn" data-gear="D" title="前进档">D</button>
+          </div>
+          <span class="gear-hint-text" style="font-size:0.66rem;color:var(--text-muted)">W前进 / S倒车自动切换</span>
+        </div>
+
+        <div class="speed-card">
+          <div class="metric-col">
+            <span class="metric-val" id="hudSpeed">0.0</span>
+            <span class="metric-lbl">km/h</span>
+          </div>
+          <div class="metric-col">
+            <span class="metric-val" id="hudTimer">00:00</span>
+            <span class="metric-lbl">用时</span>
+          </div>
+          <div class="metric-col">
+            <span class="metric-val" id="hudBumps" style="color:var(--brand-emerald)">0</span>
+            <span class="metric-lbl">剐蹭</span>
+          </div>
+        </div>
+
+        <div class="radar-mini" title="全车六点超声波雷达最近障碍距离">
+          <svg width="26" height="42" viewBox="0 0 26 42" aria-hidden="true">
+            <rect x="6" y="8" width="14" height="26" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+            <path id="radFL" d="M 3 10 Q 5 4 10 3" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+            <path id="radFC" d="M 10 2 L 16 2" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+            <path id="radFR" d="M 16 3 Q 21 4 23 10" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+            <path id="radRL" d="M 3 32 Q 5 38 10 39" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+            <path id="radRC" d="M 10 40 L 16 40" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+            <path id="radRR" d="M 16 39 Q 21 38 23 32" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <div style="font-size:0.65rem;color:var(--text-muted)">最近雷达</div>
+            <div class="radar-dist" id="hudRadarDist" style="color:var(--brand-emerald)">&gt;2.5m</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Touch / Mouse Pedals (Left-to-Right: Reverse / Brake / Forward) -->
+      <div class="pedal-block">
+        <button type="button" class="pedal-btn rev" id="pedalRev">倒车<kbd>S / ↓</kbd></button>
+        <button type="button" class="pedal-btn brk" id="pedalBrk">刹车<kbd>Space</kbd></button>
+        <button type="button" class="pedal-btn fwd" id="pedalFwd">前进<kbd>W / ↑</kbd></button>
+      </div>
+    </div>
+
     <!-- Replay Cinema Playback Toolbar -->
     <div class="replay-toolbar" id="replayBar" role="toolbar" focusgroup="toolbar wrap" aria-label="泊车回放控制">
       <div role="group" aria-label="播放控制">
@@ -1916,7 +2879,59 @@
         <button type="button" class="rt-btn exit" id="btnReplayExit" title="退出回放模式 (Esc)">✕ 退出回放</button>
       </div>
     </div>
+
+    <!-- Toast inside app-shell so it automatically inherits mobile landscape rotation -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>
+
+  <!-- Mobile Slide-In Navigation Drawer (Native modal dialog + CSS scroll-snap swipe-to-dismiss) -->
+  <dialog class="Drawer" id="mobileDrawer" aria-label="关卡与驾驶设置菜单">
+    <div class="Drawer-scroller" id="drawerScroller">
+      <nav class="Drawer-sheet" id="drawerSheet" aria-label="关卡与设置导航">
+        <div class="drawer-head">
+          <div class="brand">
+            <div class="brand-icon">P</div>
+            <div>
+              <span class="brand-title">泊车大师</span>
+              <span class="brand-sub">第一视角三后视镜模拟器</span>
+            </div>
+          </div>
+          <button type="button" class="mini-btn drawer-close-btn" id="btnDrawerClose" aria-label="关闭菜单" autofocus>✕</button>
+        </div>
+
+        <div class="drawer-body">
+          <section class="drawer-section">
+            <h2 class="drawer-sec-title">选择关卡</h2>
+            <div class="drawer-level-grid" id="drawerLevelList"></div>
+          </section>
+
+          <section class="drawer-section">
+            <h2 class="drawer-sec-title">视角模式</h2>
+            <div class="drawer-seg" role="group" aria-label="移动端视角模式" id="drawerViewGroup">
+              <button type="button" class="drawer-chip active" data-view="cockpit">第一视角</button>
+              <button type="button" class="drawer-chip" data-view="split">双视角</button>
+              <button type="button" class="drawer-chip" data-view="topdown">俯视角</button>
+            </div>
+          </section>
+
+          <section class="drawer-section">
+            <h2 class="drawer-sec-title">屏幕与驾驶设置</h2>
+            <div class="drawer-toggle-grid">
+              <button type="button" class="drawer-chip active" id="drwLandscape">📱 默认横屏：开</button>
+              <button type="button" class="drawer-chip" id="drwFullscreen">⛶ 全屏横屏</button>
+              <button type="button" class="drawer-chip" id="drwMirrorTilt">🪞 后视镜下翻</button>
+              <button type="button" class="drawer-chip" id="drwAutoCenter">🎡 保持舵角</button>
+              <button type="button" class="drawer-chip active" id="drwGuideLines">📐 预测轨迹线</button>
+              <button type="button" class="drawer-chip active" id="drwAudio">🔊 雷达提示音</button>
+              <button type="button" class="drawer-chip active" id="drwReplay" style="display:none">🎬 回放泊车过程</button>
+              <button type="button" class="drawer-chip accent-amber" id="drwBackToEdit" style="display:none">✏️ 返回编辑布局</button>
+              <button type="button" class="drawer-chip" id="drwHelp">？操作说明</button>
+            </div>
+          </section>
+        </div>
+      </nav>
+    </div>
+  </dialog>
 
   <!-- Native Modal: Level Complete -->
   <dialog id="winDialog" closedby="any" aria-labelledby="winTitle">
@@ -1954,13 +2969,14 @@
         <kbd>A / D 或 ← / →</kbd><span>左 / 右转动方向盘（最大 1.5 圈满舵）</span>
         <kbd>C</kbd><span>一键方向盘回正</span>
         <kbd>Space</kbd><span>脚刹 / 手刹快速停稳</span>
-        <kbd>1 / 2 / 3 或 V</kbd><span>切换「双视角 / 纯车内第一视角 / 俯视第三视角」</span>
+        <kbd>1 / 2 / 3 或 V</kbd><span>切换「车内第一视角（默认）/ 双视角 / 俯视第三视角」</span>
         <kbd>Q / E / B / F 或拖拽</kbd><span>车内转头看「左车窗 / 右车窗 / 回头看后窗 / 回正」，也可直接左右拖拽画面环视</span>
         <kbd>M</kbd><span>外后视镜「标准 / 倒车下翻」切换（看清后轮与车位线）</span>
         <kbd>G</kbd><span>显示 / 隐藏俯视图倒车预测轨迹线</span>
         <kbd>T</kbd><span>一键启动 / 取消「🤖 自动泊车」(查看最优策略演示)</span>
         <kbd>R</kbd><span>重置当前关卡</span>
         <kbd>回放中 Space / Esc</kbd><span>播放/暂停回放 · 退出回放模式</span>
+        <kbd>手机端横屏触控</kbd><span>默认横屏第一视角：左手旋转/拖动方向盘或点左满/回正/右满，右手同时控倒车/刹车/前进与 P/R/D，左上角 ☰ 打开菜单</span>
       </div>
       <div class="ed-hint-box">
         <strong>真实倒车后视镜口诀：</strong><br>
@@ -1990,8 +3006,6 @@
       <button class="pill-btn accent-emerald" value="import" autofocus>导入布局</button>
     </form>
   </dialog>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
@@ -2265,8 +3279,11 @@
 
   const state = {
     currentLevelIdx: 0, // 0..4 for builtin, 'custom' for custom
-    viewMode: 'split',  // 'split' | 'cockpit' | 'topdown'
+    viewMode: 'cockpit', // 'cockpit' (default 1st-person) | 'split' | 'topdown'
     editorActive: false,
+    mobilePreferLandscape: true, // Mobile phones default to landscape orientation
+    isMobileUI: false,
+    isForceLandscape: false,
     mirrorTiltDown: false,
     showGuideLines: true,
     autoCenterSteer: false,
@@ -4817,7 +5834,7 @@
     const fovDeg = 108; // Natural wide simulator cockpit FOV (+-54 deg)
     const headYaw = state.headYawDeg;
     const focal = (W * 0.5) / Math.tan((fovDeg * 0.5) * Math.PI / 180);
-    const dpr = Math.max(1, W / Math.max(1, canvas.getBoundingClientRect().width || W));
+    const dpr = Math.max(1, W / Math.max(1, canvas.clientWidth || W));
 
     // 1. Render ONE unified, continuous, distortion-free 3D world from the driver's exact eye!
     const [ex, ey] = carWorld(1.34, -0.34);
@@ -5109,11 +6126,12 @@
 
   function computeTopdownTransform(W, H) {
     const lvl = state.level;
-    const rect = dom.topdownCanvas.getBoundingClientRect();
-    const dpr = rect.width > 0 ? (W / rect.width) : 1;
-    const padX = 24 * dpr;
-    const padTop = ((state.viewMode === 'topdown' && !state.editorActive) ? 172 : 50) * dpr;
-    const padBot = ((state.viewMode === 'topdown' && !state.editorActive) ? 62 : 20) * dpr;
+    const cssW = dom.topdownCanvas.clientWidth;
+    const dpr = cssW > 0 ? (W / cssW) : 1;
+    const isMobLand = document.body.classList.contains('mobile-landscape');
+    const padX = (isMobLand ? 12 : 24) * dpr;
+    const padTop = ((state.viewMode === 'topdown' && !state.editorActive) ? (isMobLand ? 108 : 172) : (isMobLand ? 38 : 50)) * dpr;
+    const padBot = ((state.viewMode === 'topdown' && !state.editorActive) ? (isMobLand ? 16 : 62) : (isMobLand ? 12 : 20)) * dpr;
     if (state.camFollow && !state.editorActive) {
       const zoomScale = Math.min(W, H - padTop - padBot) / 11.2;
       const c = carCenterFromRear(state.car.rx, state.car.ry, state.car.theta);
@@ -5734,12 +6752,36 @@
     return null;
   }
 
+  function getElementLocalPoint(el, e) {
+    const rect = el.getBoundingClientRect();
+    if (document.body.classList.contains('force-landscape')) {
+      return {
+        x: e.clientY - rect.top,
+        y: rect.right - e.clientX,
+        w: el.clientWidth || rect.height || 1,
+        h: el.clientHeight || rect.width || 1,
+      };
+    }
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      w: el.clientWidth || rect.width || 1,
+      h: el.clientHeight || rect.height || 1,
+    };
+  }
+
+  function getLogicalClientPos(e) {
+    if (document.body.classList.contains('force-landscape')) {
+      return { x: e.clientY, y: window.innerWidth - e.clientX };
+    }
+    return { x: e.clientX, y: e.clientY };
+  }
+
   function handleEditorPointerDown(e) {
     if (!state.editorActive) return;
-    const rect = dom.topdownCanvas.getBoundingClientRect();
-    const dpr = dom.topdownCanvas.width / rect.width;
-    const sx = (e.clientX - rect.left) * dpr;
-    const sy = (e.clientY - rect.top) * dpr;
+    const pt = getElementLocalPoint(dom.topdownCanvas, e);
+    const sx = (pt.x / pt.w) * dom.topdownCanvas.width;
+    const sy = (pt.y / pt.h) * dom.topdownCanvas.height;
     const { x: wx, y: wy } = screenToWorldTD(sx, sy);
     if (wx < 0 || wx > state.level.arenaW || wy < 0 || wy > state.level.arenaH) return;
 
@@ -5825,10 +6867,9 @@
 
   function handleEditorPointerMove(e) {
     if (!state.editorActive || !state.editor.dragging) return;
-    const rect = dom.topdownCanvas.getBoundingClientRect();
-    const dpr = dom.topdownCanvas.width / rect.width;
-    const sx = (e.clientX - rect.left) * dpr;
-    const sy = (e.clientY - rect.top) * dpr;
+    const pt = getElementLocalPoint(dom.topdownCanvas, e);
+    const sx = (pt.x / pt.w) * dom.topdownCanvas.width;
+    const sy = (pt.y / pt.h) * dom.topdownCanvas.height;
     const { x: wx, y: wy } = screenToWorldTD(sx, sy);
 
     if (state.editor.dragging.mode === 'move') {
@@ -5942,7 +6983,205 @@
     rightBsm: document.getElementById('rightBsm'),
     leftTiltBadge: document.getElementById('leftTiltBadge'),
     rightTiltBadge: document.getElementById('rightTiltBadge'),
+    // Mobile topbar, telemetry pill & slide-in navigation drawer
+    mobLevelLabel: document.getElementById('mobLevelLabel'),
+    btnMobileMenu: document.getElementById('btnMobileMenu'),
+    btnMobViewCycle: document.getElementById('btnMobViewCycle'),
+    btnMobBackEdit: document.getElementById('btnMobBackEdit'),
+    btnMobReplay: document.getElementById('btnMobReplay'),
+    btnMobAutoPark: document.getElementById('btnMobAutoPark'),
+    btnMobMirrorTilt: document.getElementById('btnMobMirrorTilt'),
+    btnMobReset: document.getElementById('btnMobReset'),
+    btnMobFullscreen: document.getElementById('btnMobFullscreen'),
+    mobSpeed: document.getElementById('mobSpeed'),
+    mobRadar: document.getElementById('mobRadar'),
+    mobBumps: document.getElementById('mobBumps'),
+    mobileDrawer: document.getElementById('mobileDrawer'),
+    drawerScroller: document.getElementById('drawerScroller'),
+    drawerSheet: document.getElementById('drawerSheet'),
+    btnDrawerClose: document.getElementById('btnDrawerClose'),
+    drawerLevelList: document.getElementById('drawerLevelList'),
+    drwLandscape: document.getElementById('drwLandscape'),
+    drwFullscreen: document.getElementById('drwFullscreen'),
+    drwMirrorTilt: document.getElementById('drwMirrorTilt'),
+    drwAutoCenter: document.getElementById('drwAutoCenter'),
+    drwGuideLines: document.getElementById('drwGuideLines'),
+    drwAudio: document.getElementById('drwAudio'),
+    drwReplay: document.getElementById('drwReplay'),
+    drwBackToEdit: document.getElementById('drwBackToEdit'),
+    drwHelp: document.getElementById('drwHelp'),
   };
+
+  /* Mobile Responsive & Default Landscape Orientation Manager */
+  function detectPhoneDevice() {
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    const shortSide = Math.min(window.innerWidth, window.innerHeight);
+    const longSide = Math.max(window.innerWidth, window.innerHeight);
+    return (coarse && (shortSide <= 560 || longSide <= 960)) || shortSide <= 520;
+  }
+
+  function updateMobileLayout() {
+    const isMobile = detectPhoneDevice();
+    const isPhysicallyPortrait = window.innerHeight > window.innerWidth;
+    const useLandscape = isMobile && (!isPhysicallyPortrait || state.mobilePreferLandscape);
+    const useForceLandscape = isMobile && isPhysicallyPortrait && state.mobilePreferLandscape;
+    const usePortrait = isMobile && isPhysicallyPortrait && !state.mobilePreferLandscape;
+
+    const changed = (
+      state.isMobileUI !== isMobile ||
+      state.isForceLandscape !== useForceLandscape ||
+      document.body.classList.contains('mobile-landscape') !== useLandscape ||
+      document.body.classList.contains('mobile-portrait') !== usePortrait
+    );
+
+    state.isMobileUI = isMobile;
+    state.isForceLandscape = useForceLandscape;
+
+    document.body.classList.toggle('mobile-ui', isMobile);
+    document.body.classList.toggle('mobile-landscape', useLandscape);
+    document.body.classList.toggle('mobile-portrait', usePortrait);
+    document.body.classList.toggle('force-landscape', useForceLandscape);
+
+    syncMobileFullscreenUI();
+    if (dom.drwLandscape) {
+      dom.drwLandscape.classList.toggle('active', state.mobilePreferLandscape);
+      dom.drwLandscape.textContent = state.mobilePreferLandscape ? '📱 默认横屏：开' : '📱 默认横屏：关';
+    }
+
+    if (changed) {
+      updateCanvasSizes();
+      requestAnimationFrame(() => updateCanvasSizes());
+    }
+  }
+
+  function syncMobileFullscreenUI() {
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (dom.btnMobFullscreen) {
+      dom.btnMobFullscreen.classList.toggle('active', isFs);
+      dom.btnMobFullscreen.setAttribute('aria-label', isFs ? '退出全屏' : '切换全屏横屏');
+    }
+    if (dom.drwFullscreen) {
+      dom.drwFullscreen.classList.toggle('active', isFs);
+      dom.drwFullscreen.textContent = isFs ? '⛶ 退出全屏' : '⛶ 全屏横屏';
+    }
+  }
+
+  async function toggleFullscreenLandscape() {
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (isFs) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (_) {}
+      try { screen.orientation?.unlock?.(); } catch (_) {}
+      syncMobileFullscreenUI();
+      return;
+    }
+
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) {
+      showToast('当前浏览器不支持网页全屏，已自动保持默认横屏模式');
+      return;
+    }
+    try {
+      await req.call(el);
+      if (state.mobilePreferLandscape && screen.orientation?.lock) {
+        try { await screen.orientation.lock('landscape'); } catch (_) {}
+      }
+      showToast('已进入全屏横屏驾驶模式');
+    } catch (_) {
+      showToast('未能切换系统全屏，可横握手机或继续使用默认横屏');
+    }
+    syncMobileFullscreenUI();
+    requestAnimationFrame(() => updateCanvasSizes());
+  }
+
+  /* Native Modal Navigation Drawer (scroll-snap swipe-to-dismiss + scroll-driven backdrop) */
+  let drawerOpenState = false;
+  let drawerClosing = false;
+
+  async function openMobileDrawer() {
+    if (dom.mobileDrawer.open) return;
+    drawerClosing = false;
+    drawerOpenState = false;
+    dom.mobileDrawer.showModal();
+
+    if (!CSS.supports('scroll-initial-target', 'nearest')) {
+      dom.drawerScroller.scrollTo({ left: dom.drawerScroller.offsetWidth, behavior: 'instant' });
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    dom.drawerScroller.scrollTo({ left: 0, behavior: 'auto' });
+  }
+
+  function closeMobileDrawer() {
+    if (!dom.mobileDrawer.open) return;
+    drawerClosing = true;
+    dom.drawerScroller.scrollTo({ left: dom.drawerScroller.offsetWidth, behavior: 'auto' });
+    // Safety net in case scroll-snap/observer doesn't fire (e.g., prefers-reduced-motion or orientation flip)
+    setTimeout(() => {
+      if (dom.mobileDrawer.open && drawerClosing) {
+        onMobileDrawerClosed();
+      }
+    }, 420);
+  }
+
+  function onMobileDrawerOpened() {
+    drawerOpenState = true;
+    drawerClosing = false;
+    dom.btnMobileMenu.setAttribute('aria-expanded', 'true');
+  }
+
+  function onMobileDrawerClosed() {
+    if (!dom.mobileDrawer.open) return;
+    drawerOpenState = false;
+    drawerClosing = false;
+    dom.mobileDrawer.close();
+    dom.btnMobileMenu.setAttribute('aria-expanded', 'false');
+  }
+
+  (function initMobileDrawer() {
+    const visibleThreshold = 1 / Math.max(window.innerWidth, window.innerHeight, 320);
+    const drawerObserver = new IntersectionObserver(
+      entries => {
+        const entry = entries[entries.length - 1];
+        if (!entry) return;
+        if (entry.intersectionRatio < visibleThreshold && (drawerOpenState || drawerClosing)) {
+          onMobileDrawerClosed();
+        } else if (entry.intersectionRatio >= 0.99 && !drawerClosing) {
+          onMobileDrawerOpened();
+        }
+      },
+      { root: dom.mobileDrawer, threshold: [visibleThreshold, 0.99, 1] }
+    );
+    drawerObserver.observe(dom.drawerSheet);
+
+    // Fallback backdrop fade when scroll-driven animations are unsupported
+    if (!CSS.supports('animation-timeline: scroll()')) {
+      dom.drawerScroller.addEventListener('scroll', () => {
+        const w = Math.max(1, dom.drawerSheet.offsetWidth);
+        const ratio = Math.max(0, Math.min(1, 1 - dom.drawerScroller.scrollLeft / w));
+        dom.mobileDrawer.style.setProperty('--drawer-backdrop', ratio.toFixed(3));
+      }, { passive: true });
+    }
+
+    dom.btnMobileMenu.addEventListener('click', openMobileDrawer);
+    dom.btnDrawerClose.addEventListener('click', closeMobileDrawer);
+    dom.mobileDrawer.addEventListener('click', e => {
+      if (!dom.drawerSheet.contains(e.target)) closeMobileDrawer();
+    });
+    dom.mobileDrawer.addEventListener('cancel', e => {
+      if (e.cancelable) {
+        e.preventDefault();
+        closeMobileDrawer();
+      }
+    });
+    dom.mobileDrawer.addEventListener('close', () => {
+      drawerOpenState = false;
+      drawerClosing = false;
+      dom.btnMobileMenu.setAttribute('aria-expanded', 'false');
+    });
+  })();
 
   let toastTimer = null;
   function showToast(msg) {
@@ -5969,15 +7208,30 @@
 
   function renderLevelBar() {
     dom.levelBar.innerHTML = '';
+    if (dom.drawerLevelList) dom.drawerLevelList.innerHTML = '';
+
     BUILTIN_LEVELS.forEach((lvl, idx) => {
+      const st = savedStars[String(lvl.id)] || 0;
+      const starHtml = st > 0 ? `<span class="star-mini">${'★'.repeat(st)}</span>` : '';
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pill-btn' + (state.currentLevelIdx === idx ? ' active' : '');
-      const st = savedStars[String(lvl.id)] || 0;
-      const starHtml = st > 0 ? `<span class="star-mini">${'★'.repeat(st)}</span>` : '';
       btn.innerHTML = `<span>${lvl.shortName}</span>${starHtml}`;
       btn.addEventListener('click', () => loadLevel(idx, false));
       dom.levelBar.appendChild(btn);
+
+      if (dom.drawerLevelList) {
+        const dBtn = document.createElement('button');
+        dBtn.type = 'button';
+        dBtn.className = 'drawer-chip' + (state.currentLevelIdx === idx ? ' active' : '');
+        dBtn.innerHTML = `<span>${lvl.shortName}</span>${starHtml}`;
+        dBtn.addEventListener('click', () => {
+          loadLevel(idx, false);
+          closeMobileDrawer();
+        });
+        dom.drawerLevelList.appendChild(dBtn);
+      }
     });
 
     const customBtn = document.createElement('button');
@@ -5986,6 +7240,18 @@
     customBtn.innerHTML = '<span>🛠️ 自定义场地</span>';
     customBtn.addEventListener('click', () => loadLevel('custom', true));
     dom.levelBar.appendChild(customBtn);
+
+    if (dom.drawerLevelList) {
+      const dCustom = document.createElement('button');
+      dCustom.type = 'button';
+      dCustom.className = 'drawer-chip custom-tab' + (state.currentLevelIdx === 'custom' ? ' active' : '');
+      dCustom.innerHTML = '<span>🛠️ 自定义场地</span>';
+      dCustom.addEventListener('click', () => {
+        loadLevel('custom', true);
+        closeMobileDrawer();
+      });
+      dom.drawerLevelList.appendChild(dCustom);
+    }
   }
 
   function updateGearUI() {
@@ -6003,6 +7269,7 @@
     dom.appShell.classList.toggle('is-replaying', state.replay.active);
     dom.appShell.classList.toggle('is-autoparking', state.apa.active);
     dom.appShell.classList.toggle('mode-topdown-active', state.viewMode === 'topdown');
+    dom.appShell.classList.toggle('mode-editor-active', state.editorActive);
     dom.workspace.classList.remove('mode-cockpit', 'mode-topdown', 'mode-editor');
     if (state.editorActive) {
       dom.workspace.classList.add('mode-editor');
@@ -6012,22 +7279,42 @@
       dom.workspace.classList.add('mode-topdown');
     }
 
-    document.querySelectorAll('#viewModeGroup .seg-btn').forEach(b => {
+    document.querySelectorAll('#viewModeGroup .seg-btn, #drawerViewGroup .drawer-chip').forEach(b => {
       b.classList.toggle('active', b.dataset.view === state.viewMode);
       b.disabled = state.editorActive;
     });
+
+    const viewShortNames = { cockpit: '👁 第一视角', split: '👁 双视角', topdown: '👁 俯视角' };
+    if (dom.mobLevelLabel) {
+      dom.mobLevelLabel.textContent = state.editorActive ? '🛠️ 自定义编辑' : (state.level.shortName || state.level.name);
+    }
+    if (dom.btnMobViewCycle) {
+      dom.btnMobViewCycle.textContent = viewShortNames[state.viewMode] || '👁 第一视角';
+      dom.btnMobViewCycle.disabled = state.editorActive;
+      dom.btnMobViewCycle.style.display = state.editorActive ? 'none' : 'inline-flex';
+    }
 
     document.getElementById('hintTitle').textContent = state.replay.active ? `${state.level.name} · 回放中` : state.level.name;
     document.getElementById('hintDesc').textContent = state.replay.active
       ? '可拖动底部时间轴逐帧观察进库角度、方向盘转角与三块后视镜画面变化！'
       : state.level.hint;
-    document.getElementById('btnBackToEdit').style.display = (state.currentLevelIdx === 'custom' && !state.editorActive && !state.replay.active) ? 'inline-flex' : 'none';
+    const showBackEdit = (state.currentLevelIdx === 'custom' && !state.editorActive && !state.replay.active);
+    document.getElementById('btnBackToEdit').style.display = showBackEdit ? 'inline-flex' : 'none';
+    if (dom.btnMobBackEdit) dom.btnMobBackEdit.style.display = showBackEdit ? 'inline-flex' : 'none';
+    if (dom.drwBackToEdit) dom.drwBackToEdit.style.display = showBackEdit ? 'inline-flex' : 'none';
+
     const canReplay = !state.editorActive && !state.replay.active && state.recording.length >= 4;
     const replayBtn = document.getElementById('btnOpenReplay');
     replayBtn.style.display = canReplay ? 'inline-flex' : 'none';
     replayBtn.textContent = state.won ? '🎬 回放通关过程' : '🎬 回放刚才轨迹';
+    if (dom.btnMobReplay) dom.btnMobReplay.style.display = canReplay ? 'inline-flex' : 'none';
+    if (dom.drwReplay) {
+      dom.drwReplay.style.display = canReplay ? 'inline-flex' : 'none';
+      dom.drwReplay.textContent = state.won ? '🎬 回放通关过程' : '🎬 回放刚才轨迹';
+    }
     document.getElementById('btnCamFollow').style.display = state.editorActive ? 'none' : 'inline-flex';
     document.getElementById('btnResetTop').style.display = (state.editorActive || state.replay.active) ? 'none' : 'inline-flex';
+    if (dom.btnMobReset) dom.btnMobReset.style.display = (state.editorActive || state.replay.active) ? 'none' : 'inline-flex';
     document.getElementById('topdownTag').textContent = state.editorActive
       ? '🛠️ 自定义场地编辑（点击/拖动摆放车辆与障碍物）'
       : (state.replay.active
@@ -6038,15 +7325,40 @@
     apaBtn.disabled = state.editorActive;
     apaBtn.classList.toggle('accent-purple', state.apa.active);
     apaBtn.textContent = state.apa.active ? '✋ 停止自动泊车' : '🤖 自动泊车';
+    if (dom.btnMobAutoPark) {
+      dom.btnMobAutoPark.disabled = state.editorActive;
+      dom.btnMobAutoPark.style.display = state.editorActive ? 'none' : 'inline-flex';
+      dom.btnMobAutoPark.classList.toggle('accent-purple', state.apa.active);
+      dom.btnMobAutoPark.textContent = state.apa.active ? '✋ 接管' : '🤖 自动';
+    }
+
     document.getElementById('btnMirrorTilt').classList.toggle('active', state.mirrorTiltDown);
+    if (dom.btnMobMirrorTilt) {
+      dom.btnMobMirrorTilt.classList.toggle('active', state.mirrorTiltDown);
+      dom.btnMobMirrorTilt.style.display = state.editorActive ? 'none' : '';
+    }
+    if (dom.drwMirrorTilt) dom.drwMirrorTilt.classList.toggle('active', state.mirrorTiltDown);
     dom.leftTiltBadge.classList.toggle('visible', state.mirrorTiltDown);
     dom.rightTiltBadge.classList.toggle('visible', state.mirrorTiltDown);
     document.getElementById('btnGuideLines').classList.toggle('active', state.showGuideLines);
+    if (dom.drwGuideLines) dom.drwGuideLines.classList.toggle('active', state.showGuideLines);
     document.getElementById('btnCamFollow').classList.toggle('active', state.camFollow);
     document.getElementById('btnAutoCenter').textContent = state.autoCenterSteer ? '自动回正' : '保持舵角';
     document.getElementById('btnAutoCenter').classList.toggle('active', state.autoCenterSteer);
+    if (dom.drwAutoCenter) {
+      dom.drwAutoCenter.textContent = state.autoCenterSteer ? '🎡 自动回正' : '🎡 保持舵角';
+      dom.drwAutoCenter.classList.toggle('active', state.autoCenterSteer);
+    }
     document.getElementById('btnAudio').textContent = state.audioEnabled ? '🔊 雷达音' : '🔇 已静音';
     document.getElementById('btnAudio').classList.toggle('active', state.audioEnabled);
+    if (dom.drwAudio) {
+      dom.drwAudio.textContent = state.audioEnabled ? '🔊 雷达提示音' : '🔇 已静音';
+      dom.drwAudio.classList.toggle('active', state.audioEnabled);
+    }
+    if (dom.drwLandscape) {
+      dom.drwLandscape.classList.toggle('active', state.mobilePreferLandscape);
+      dom.drwLandscape.textContent = state.mobilePreferLandscape ? '📱 默认横屏：开' : '📱 默认横屏：关';
+    }
 
     if (state.editorActive) {
       document.getElementById('edEnvOutdoor').classList.toggle('active', state.level.env === 'outdoor');
@@ -6128,24 +7440,33 @@
         rb.style.display = 'inline-flex';
         rb.textContent = state.won ? '🎬 回放通关过程' : '🎬 回放刚才轨迹';
       }
+      if (dom.btnMobReplay && dom.btnMobReplay.style.display === 'none') {
+        dom.btnMobReplay.style.display = 'inline-flex';
+      }
+      if (dom.drwReplay && dom.drwReplay.style.display === 'none') {
+        dom.drwReplay.style.display = 'inline-flex';
+        dom.drwReplay.textContent = state.won ? '🎬 回放通关过程' : '🎬 回放刚才轨迹';
+      }
     }
 
-    // Pure Top-Down bottom bar readout
-    if (state.viewMode === 'topdown') {
-      document.getElementById('tdGear').textContent = `${state.car.gear} 档`;
-      document.getElementById('tdSteer').textContent = steerText;
-      document.getElementById('tdSpeed').textContent = `${kmh.toFixed(1)} km/h`;
-      document.getElementById('tdRadar').textContent = `雷达 ${dom.hudRadarDist.textContent}`;
-      document.getElementById('tdAlign').textContent = dom.hudBoxState.textContent;
+    // Compact mobile telemetry pill (speed, nearest radar, bump count)
+    if (dom.mobSpeed) {
+      dom.mobSpeed.textContent = `${kmh.toFixed(1)} km/h`;
+      dom.mobRadar.textContent = `雷达 ${dom.hudRadarDist.textContent}`;
+      dom.mobRadar.style.color = dom.hudRadarDist.style.color;
+      dom.mobBumps.textContent = `${state.bumps}蹭`;
+      dom.mobBumps.style.color = dom.hudBumps.style.color;
     }
   }
 
   function resizeCanvasToDisplaySize(canvas) {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) return;
+    // Use clientWidth/clientHeight (untransformed CSS box) so virtual 90deg landscape rotation never swaps W/H!
+    const cssW = canvas.clientWidth;
+    const cssH = canvas.clientHeight;
+    if (cssW < 2 || cssH < 2) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.round(rect.width * dpr);
-    const h = Math.round(rect.height * dpr);
+    const w = Math.round(cssW * dpr);
+    const h = Math.round(cssH * dpr);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -6203,11 +7524,11 @@
       else if (k === 'b') { toggleGaze(180); }
       else if (k === 'f') { setGaze(0); }
       else if (k === 'm') { toggleMirrorTilt(); }
-      else if (k === '1') { setViewMode('split'); }
-      else if (k === '2') { setViewMode('cockpit'); }
+      else if (k === '1') { setViewMode('cockpit'); }
+      else if (k === '2') { setViewMode('split'); }
       else if (k === '3') { setViewMode('topdown'); }
       else if (k === 'v') {
-        const order = ['split', 'cockpit', 'topdown'];
+        const order = ['cockpit', 'split', 'topdown'];
         setViewMode(order[(order.indexOf(state.viewMode) + 1) % order.length]);
       }
       return;
@@ -6232,11 +7553,11 @@
     else if (k === 'r') { loadLevel(state.currentLevelIdx, false); showToast('已重置本关'); }
     else if (k === 'm') { toggleMirrorTilt(); }
     else if (k === 'g') { toggleGuideLines(); }
-    else if (k === '1') { setViewMode('split'); }
-    else if (k === '2') { setViewMode('cockpit'); }
+    else if (k === '1') { setViewMode('cockpit'); }
+    else if (k === '2') { setViewMode('split'); }
     else if (k === '3') { setViewMode('topdown'); }
     else if (k === 'v') {
-      const order = ['split', 'cockpit', 'topdown'];
+      const order = ['cockpit', 'split', 'topdown'];
       setViewMode(order[(order.indexOf(state.viewMode) + 1) % order.length]);
     }
   });
@@ -6273,10 +7594,73 @@
     syncUIAll();
   }
 
-  // Topbar buttons
+  // Topbar & Drawer view mode buttons
   document.querySelectorAll('#viewModeGroup .seg-btn').forEach(btn => {
     btn.addEventListener('click', () => setViewMode(btn.dataset.view));
   });
+  document.querySelectorAll('#drawerViewGroup .drawer-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setViewMode(btn.dataset.view);
+      closeMobileDrawer();
+    });
+  });
+
+  // Mobile Topbar & Drawer action buttons
+  dom.btnMobViewCycle.addEventListener('click', () => {
+    const order = ['cockpit', 'split', 'topdown'];
+    setViewMode(order[(order.indexOf(state.viewMode) + 1) % order.length]);
+  });
+  dom.btnMobBackEdit.addEventListener('click', () => loadLevel('custom', true));
+  dom.btnMobReplay.addEventListener('click', () => startReplay());
+  dom.btnMobAutoPark.addEventListener('click', () => {
+    ensureAudio();
+    if (state.apa.active) stopAutoPark();
+    else startAutoPark();
+  });
+  dom.btnMobMirrorTilt.addEventListener('click', toggleMirrorTilt);
+  dom.btnMobReset.addEventListener('click', () => { loadLevel(state.currentLevelIdx, false); showToast('已重置本关'); });
+  dom.btnMobFullscreen.addEventListener('click', toggleFullscreenLandscape);
+
+  dom.drwLandscape.addEventListener('click', () => {
+    state.mobilePreferLandscape = !state.mobilePreferLandscape;
+    onMobileDrawerClosed();
+    updateMobileLayout();
+    showToast(state.mobilePreferLandscape ? '已开启手机默认横屏模式' : '已切换为跟随手机竖屏模式');
+  });
+  dom.drwFullscreen.addEventListener('click', () => {
+    closeMobileDrawer();
+    toggleFullscreenLandscape();
+  });
+  dom.drwMirrorTilt.addEventListener('click', toggleMirrorTilt);
+  dom.drwAutoCenter.addEventListener('click', () => {
+    state.autoCenterSteer = !state.autoCenterSteer;
+    syncUIAll();
+  });
+  dom.drwGuideLines.addEventListener('click', toggleGuideLines);
+  dom.drwAudio.addEventListener('click', () => {
+    state.audioEnabled = !state.audioEnabled;
+    if (state.audioEnabled) ensureAudio();
+    syncUIAll();
+  });
+  dom.drwReplay.addEventListener('click', () => {
+    closeMobileDrawer();
+    startReplay();
+  });
+  dom.drwBackToEdit.addEventListener('click', () => {
+    closeMobileDrawer();
+    loadLevel('custom', true);
+  });
+  dom.drwHelp.addEventListener('click', () => {
+    closeMobileDrawer();
+    setTimeout(() => document.getElementById('helpDialog').showModal(), 80);
+  });
+
+  // Responsive orientation / viewport resize listeners
+  window.addEventListener('resize', updateMobileLayout);
+  window.addEventListener('orientationchange', () => setTimeout(updateMobileLayout, 80));
+  window.visualViewport?.addEventListener('resize', updateMobileLayout);
+  document.addEventListener('fullscreenchange', syncMobileFullscreenUI);
+  document.addEventListener('webkitfullscreenchange', syncMobileFullscreenUI);
   function setGaze(deg) {
     state.targetHeadYawDeg = deg;
     syncGazeButtons();
@@ -6301,23 +7685,39 @@
     btn.addEventListener('click', () => setGaze(Number(btn.dataset.gaze)));
   });
 
-  // Free drag-to-look around the 360-deg cabin interior (+ double-click to center!)
+  // Free drag-to-look around the 360-deg cabin interior (+ double-click / double-tap to center!)
   let gazeDrag = null;
+  let lastWindshieldTap = 0;
   dom.windshieldCanvas.addEventListener('pointerdown', e => {
-    gazeDrag = { startX: e.clientX, startYaw: state.targetHeadYawDeg };
+    if (gazeDrag !== null) return;
+    const pos = getLogicalClientPos(e);
+    gazeDrag = { pointerId: e.pointerId, startX: pos.x, startYaw: state.targetHeadYawDeg, moved: false };
     dom.windshieldCanvas.setPointerCapture(e.pointerId);
   });
   dom.windshieldCanvas.addEventListener('pointermove', e => {
-    if (!gazeDrag) return;
-    const dx = e.clientX - gazeDrag.startX;
+    if (!gazeDrag || e.pointerId !== gazeDrag.pointerId) return;
+    const pos = getLogicalClientPos(e);
+    const dx = pos.x - gazeDrag.startX;
+    if (Math.abs(dx) > 6) gazeDrag.moved = true;
     let next = gazeDrag.startYaw - dx * 0.35;
     next = ((next + 180) % 360 + 360) % 360 - 180;
     state.targetHeadYawDeg = next;
     state.headYawDeg = next;
     syncGazeButtons();
   });
-  dom.windshieldCanvas.addEventListener('pointerup', () => { gazeDrag = null; });
-  dom.windshieldCanvas.addEventListener('pointercancel', () => { gazeDrag = null; });
+  dom.windshieldCanvas.addEventListener('pointerup', e => {
+    if (!gazeDrag || e.pointerId !== gazeDrag.pointerId) return;
+    const wasTap = !gazeDrag.moved;
+    gazeDrag = null;
+    if (wasTap) {
+      const now = performance.now();
+      if (now - lastWindshieldTap < 300) setGaze(0);
+      lastWindshieldTap = now;
+    }
+  });
+  dom.windshieldCanvas.addEventListener('pointercancel', e => {
+    if (gazeDrag && e.pointerId === gazeDrag.pointerId) gazeDrag = null;
+  });
   dom.windshieldCanvas.addEventListener('dblclick', () => setGaze(0));
 
   document.getElementById('btnAutoPark').addEventListener('click', () => {
@@ -6336,16 +7736,21 @@
     document.getElementById('helpDialog').showModal();
   });
 
-  // Dashboard buttons
+  // Dashboard buttons (manual interaction cleanly takes over from Auto-Park!)
+  function manualTakeoverIfApa() {
+    if (state.apa.active) stopAutoPark('✋ 已人工接管驾驶');
+  }
+
   document.querySelectorAll('.gear-btn').forEach(btn => {
-    btn.addEventListener('click', () => { ensureAudio(); setGear(btn.dataset.gear); });
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      manualTakeoverIfApa();
+      setGear(btn.dataset.gear);
+    });
   });
-  document.getElementById('btnSteerLeft').addEventListener('click', () => { state.car.steer = -CAR.MAX_STEER_RAD; });
-  document.getElementById('btnSteerCenter').addEventListener('click', () => { state.car.steer = 0; });
-  document.getElementById('btnSteerRight').addEventListener('click', () => { state.car.steer = CAR.MAX_STEER_RAD; });
-  document.getElementById('tdSteerLeft').addEventListener('click', () => { state.car.steer = -CAR.MAX_STEER_RAD; });
-  document.getElementById('tdCenterSteer').addEventListener('click', () => { state.car.steer = 0; });
-  document.getElementById('tdSteerRight').addEventListener('click', () => { state.car.steer = CAR.MAX_STEER_RAD; });
+  document.getElementById('btnSteerLeft').addEventListener('click', () => { manualTakeoverIfApa(); state.car.steer = -CAR.MAX_STEER_RAD; });
+  document.getElementById('btnSteerCenter').addEventListener('click', () => { manualTakeoverIfApa(); state.car.steer = 0; });
+  document.getElementById('btnSteerRight').addEventListener('click', () => { manualTakeoverIfApa(); state.car.steer = CAR.MAX_STEER_RAD; });
   document.getElementById('btnAutoCenter').addEventListener('click', () => {
     state.autoCenterSteer = !state.autoCenterSteer;
     syncUIAll();
@@ -6358,40 +7763,90 @@
   });
   document.getElementById('btnBackToEdit').addEventListener('click', () => loadLevel('custom', true));
 
-  // Interactive Draggable Steering Wheel
+  // Interactive Steering Wheel (Rotary touch spinning on mobile + horizontal drag on desktop, rotation-aware & multi-touch safe!)
   let wheelDrag = null;
+  dom.wheelPad.addEventListener('contextmenu', e => e.preventDefault());
   dom.wheelPad.addEventListener('pointerdown', e => {
-    if (state.replay.active) return;
+    if (state.replay.active || wheelDrag !== null) return;
+    e.preventDefault();
     ensureAudio();
+    manualTakeoverIfApa();
     dom.wheelPad.setPointerCapture(e.pointerId);
-    wheelDrag = { startX: e.clientX, startSteer: state.car.steer };
+    const pt = getElementLocalPoint(dom.wheelPad, e);
+    const cx = pt.w * 0.5, cy = pt.h * 0.5;
+    const dx = pt.x - cx, dy = pt.y - cy;
+    const dist = Math.hypot(dx, dy);
+    const useRotary = (e.pointerType === 'touch' || e.pointerType === 'pen') && dist >= 12;
+    wheelDrag = {
+      pointerId: e.pointerId,
+      mode: useRotary ? 'rotary' : 'linear',
+      prevAngle: Math.atan2(dy, dx),
+      prevX: pt.x,
+      startX: pt.x,
+      startSteer: state.car.steer,
+    };
   });
   dom.wheelPad.addEventListener('pointermove', e => {
-    if (!wheelDrag) return;
-    const dx = e.clientX - wheelDrag.startX;
-    state.car.steer = Math.max(-CAR.MAX_STEER_RAD, Math.min(CAR.MAX_STEER_RAD, wheelDrag.startSteer + (dx / 110) * CAR.MAX_STEER_RAD));
+    if (!wheelDrag || e.pointerId !== wheelDrag.pointerId) return;
+    const pt = getElementLocalPoint(dom.wheelPad, e);
+    if (wheelDrag.mode === 'rotary') {
+      const cx = pt.w * 0.5, cy = pt.h * 0.5;
+      const dx = pt.x - cx, dy = pt.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist >= 12) {
+        const ang = Math.atan2(dy, dx);
+        const deltaAng = normalizeAngle(ang - wheelDrag.prevAngle);
+        wheelDrag.prevAngle = ang;
+        // ~324 deg (0.9 full circle) thumb spin = 1.5 turns full lock
+        state.car.steer = Math.max(
+          -CAR.MAX_STEER_RAD,
+          Math.min(CAR.MAX_STEER_RAD, state.car.steer + (deltaAng / (Math.PI * 1.8)) * CAR.MAX_STEER_RAD)
+        );
+      } else {
+        const dpx = pt.x - wheelDrag.prevX;
+        state.car.steer = Math.max(
+          -CAR.MAX_STEER_RAD,
+          Math.min(CAR.MAX_STEER_RAD, state.car.steer + (dpx / 90) * CAR.MAX_STEER_RAD)
+        );
+      }
+      wheelDrag.prevX = pt.x;
+    } else {
+      const dx = pt.x - wheelDrag.startX;
+      state.car.steer = Math.max(-CAR.MAX_STEER_RAD, Math.min(CAR.MAX_STEER_RAD, wheelDrag.startSteer + (dx / 100) * CAR.MAX_STEER_RAD));
+    }
   });
-  dom.wheelPad.addEventListener('pointerup', () => { wheelDrag = null; });
-  dom.wheelPad.addEventListener('pointercancel', () => { wheelDrag = null; });
+  const endWheelDrag = e => {
+    if (wheelDrag && e.pointerId === wheelDrag.pointerId) wheelDrag = null;
+  };
+  dom.wheelPad.addEventListener('pointerup', endWheelDrag);
+  dom.wheelPad.addEventListener('pointercancel', endWheelDrag);
 
-  // Holdable Pedals (Mouse & Touch)
+  // Holdable Pedals (Independent multi-touch safe + APA takeover + no iOS callout)
   function bindPedal(id, key) {
     const el = document.getElementById(id);
+    const activeIds = new Set();
+    el.addEventListener('contextmenu', e => e.preventDefault());
     const down = e => {
       e.preventDefault();
       if (state.replay.active) return;
       ensureAudio();
+      manualTakeoverIfApa();
+      activeIds.add(e.pointerId);
       state.pedal[key] = true;
       el.classList.add('pressed');
       el.setPointerCapture(e.pointerId);
     };
-    const up = () => {
-      state.pedal[key] = false;
-      el.classList.remove('pressed');
+    const up = e => {
+      activeIds.delete(e.pointerId);
+      if (activeIds.size === 0) {
+        state.pedal[key] = false;
+        el.classList.remove('pressed');
+      }
     };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
   }
   bindPedal('pedalFwd', 'fwd');
   bindPedal('pedalBrk', 'brake');
@@ -6679,7 +8134,8 @@
     requestAnimationFrame(frame);
   }
 
-  // Boot into Level 1!
+  // Boot into Level 1 in default 1st-person view (+ mobile default landscape detection)!
+  updateMobileLayout();
   loadLevel(0, false);
   requestAnimationFrame(frame);
 })();
