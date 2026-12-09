@@ -3890,6 +3890,7 @@
 
     computeRadar();
     evaluateParking();
+    gl3D.sceneDirty = true;
     syncUIAll();
     updateCanvasSizes();
   }
@@ -4989,7 +4990,1838 @@
   }
 
   /* =========================================================================
-   * 8. TRUE 3D PERSPECTIVE SOFTWARE RENDERER (Windshield, 3 Mirrors, Backup Cam)
+   * 8A. PROCEDURAL REALISTIC TEXTURE GENERATOR (14 Seamless 512px Materials)
+   * ========================================================================= */
+  const TEX = {
+    ASPHALT: 0,
+    EPOXY: 1,
+    CONCRETE: 2,
+    CURB: 3,
+    HAZARD: 4,
+    CAR_PAINT: 5,
+    CAR_GLASS: 6,
+    TIRE: 7,
+    BUILDING: 8,
+    FOLIAGE: 9,
+    ROAD_PAINT: 10,
+    GRILLE: 11,
+    GARAGE_WALL: 12,
+    STOPPER: 13,
+    COUNT: 14,
+  };
+
+  function makePRNG(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hexToRgb01(hex) {
+    let h = (hex || '#94a3b8').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    return [
+      parseInt(h.slice(0, 2), 16) / 255,
+      parseInt(h.slice(2, 4), 16) / 255,
+      parseInt(h.slice(4, 6), 16) / 255,
+    ];
+  }
+
+  const TEXTURE_CACHE = {
+    built: false,
+    size: 512,
+    canvases: [],      // 14 HTMLCanvasElement textures for WebGL 2D array & 2D patterns
+    cabinLeather: null,
+    cabinFabric: null,
+    patterns2D: new WeakMap(), // ctx -> { asphalt, epoxy, concrete, curb, hazard }
+  };
+
+  function buildProceduralTextures() {
+    if (TEXTURE_CACHE.built) return TEXTURE_CACHE;
+    const S = TEXTURE_CACHE.size;
+
+    function makeTex(seed, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = S;
+      c.height = S;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, S, makePRNG(seed));
+      return c;
+    }
+
+    function addGrain(ctx, S, rand, strength, colorJitter = 0) {
+      const img = ctx.getImageData(0, 0, S, S);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (rand() - 0.5) * strength;
+        const c = colorJitter ? (rand() - 0.5) * colorJitter : 0;
+        d[i]     = Math.max(0, Math.min(255, d[i] + n + c));
+        d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+        d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n - c));
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    // 0. TEX_ASPHALT: sun-weathered dark tarmac with mineral pebbles & fine bitumen cracks
+    TEXTURE_CACHE.canvases[TEX.ASPHALT] = makeTex(101, (ctx, S, rand) => {
+      ctx.fillStyle = '#383f47';
+      ctx.fillRect(0, 0, S, S);
+      // Broad mottled bitumen variation (seamless wrap)
+      for (let i = 0; i < 64; i++) {
+        const x = rand() * S, y = rand() * S, r = 28 + rand() * 76;
+        const v = rand() > 0.5 ? 255 : 10;
+        const a = 0.02 + rand() * 0.032;
+        for (const ox of [-S, 0, S]) {
+          for (const oy of [-S, 0, S]) {
+            if (x + ox + r < 0 || x + ox - r > S || y + oy + r < 0 || y + oy - r > S) continue;
+            const g = ctx.createRadialGradient(x + ox, y + oy, 2, x + ox, y + oy, r);
+            g.addColorStop(0, `rgba(${v},${v},${v},${a})`);
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+          }
+        }
+      }
+      // Fine aggregate stone flecks (quartz & basalt)
+      for (let i = 0; i < 4200; i++) {
+        const x = rand() * S, y = rand() * S;
+        const sz = 1 + rand() * 2.2;
+        const bright = rand();
+        ctx.fillStyle = bright > 0.72
+          ? `rgba(176,184,192,${0.12 + rand() * 0.16})`
+          : (bright < 0.3 ? `rgba(14,18,22,${0.18 + rand() * 0.22})` : `rgba(105,112,118,${0.14 + rand() * 0.15})`);
+        ctx.fillRect(x, y, sz, sz);
+      }
+      // Subtle organic tar-sealed micro cracks
+      ctx.strokeStyle = 'rgba(18, 22, 26, 0.35)';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 5; k++) {
+        let cx = rand() * S, cy = rand() * S;
+        let ang = rand() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 14; s++) {
+          ang += (rand() - 0.5) * 0.9;
+          cx += Math.cos(ang) * 14;
+          cy += Math.sin(ang) * 14;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+      addGrain(ctx, S, rand, 24, 6);
+    });
+
+    // 1. TEX_EPOXY: Underground parking garage glossy slate-green epoxy floor with expansion seams
+    TEXTURE_CACHE.canvases[TEX.EPOXY] = makeTex(202, (ctx, S, rand) => {
+      ctx.fillStyle = '#314042';
+      ctx.fillRect(0, 0, S, S);
+      // Soft glossy trowel clouding
+      for (let i = 0; i < 44; i++) {
+        const x = rand() * S, y = rand() * S, r = 40 + rand() * 90;
+        const tint = rand() > 0.5 ? 'rgba(92,124,122,0.06)' : 'rgba(18,26,30,0.08)';
+        for (const ox of [-S, 0, S]) {
+          for (const oy of [-S, 0, S]) {
+            if (x + ox + r < 0 || x + ox - r > S || y + oy + r < 0 || y + oy - r > S) continue;
+            const g = ctx.createRadialGradient(x + ox, y + oy, 4, x + ox, y + oy, r);
+            g.addColorStop(0, tint);
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+          }
+        }
+      }
+      // Subtle quartz micro-flakes
+      for (let i = 0; i < 2200; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(186,214,212,0.09)' : 'rgba(16,24,28,0.12)';
+        ctx.fillRect(rand() * S, rand() * S, 1.5, 1.5);
+      }
+      // Very faint subtle rubber wear streaks (avoids noticeable circular tile repeat)
+      ctx.strokeStyle = 'rgba(14, 18, 22, 0.045)';
+      ctx.lineWidth = 14;
+      for (let i = 0; i < 4; i++) {
+        const y = rand() * S;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(S * 0.33, y + (rand() - 0.5) * 18, S * 0.66, y + (rand() - 0.5) * 18, S, y);
+        ctx.stroke();
+      }
+      // Crisp concrete slab expansion joint seams
+      ctx.strokeStyle = 'rgba(15, 22, 26, 0.52)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, S - 3, S - 3);
+      ctx.strokeStyle = 'rgba(165, 200, 198, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(4, 4, S - 8, S - 8);
+      addGrain(ctx, S, rand, 10, 3);
+    });
+
+    // 2. TEX_CONCRETE: Poured architectural concrete with formwork seams & tie holes
+    TEXTURE_CACHE.canvases[TEX.CONCRETE] = makeTex(303, (ctx, S, rand) => {
+      const g = ctx.createLinearGradient(0, 0, 0, S);
+      g.addColorStop(0, '#8d9398');
+      g.addColorStop(0.75, '#7e848a');
+      g.addColorStop(1, '#686e74');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+      // Weather patches
+      for (let i = 0; i < 45; i++) {
+        const x = rand() * S, y = rand() * S, r = 24 + rand() * 70;
+        const rg = ctx.createRadialGradient(x, y, 2, x, y, r);
+        rg.addColorStop(0, rand() > 0.5 ? 'rgba(220,226,232,0.08)' : 'rgba(38,44,50,0.09)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      // Formwork horizontal panel seams
+      for (const py of [S * 0.33, S * 0.67]) {
+        ctx.fillStyle = 'rgba(32,37,43,0.28)';
+        ctx.fillRect(0, py, S, 2.5);
+        ctx.fillStyle = 'rgba(230,235,240,0.16)';
+        ctx.fillRect(0, py + 2.5, S, 1.5);
+      }
+      // Subtle vertical joint + form-tie dimples
+      ctx.fillStyle = 'rgba(32,37,43,0.22)';
+      ctx.fillRect(S * 0.5, 0, 2, S);
+      for (const tx of [S * 0.25, S * 0.75]) {
+        for (const ty of [S * 0.165, S * 0.5, S * 0.835]) {
+          ctx.fillStyle = 'rgba(36,41,47,0.42)';
+          ctx.beginPath(); ctx.arc(tx, ty, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(205,212,218,0.25)';
+          ctx.beginPath(); ctx.arc(tx - 1, ty - 1, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      addGrain(ctx, S, rand, 22, 4);
+    });
+
+    // 3. TEX_CURB: Granite stone curb blocks with mortar seams & weathered edge bevel
+    TEXTURE_CACHE.canvases[TEX.CURB] = makeTex(404, (ctx, S, rand) => {
+      const g = ctx.createLinearGradient(0, 0, 0, S);
+      g.addColorStop(0, '#c2c7cc');
+      g.addColorStop(0.18, '#aeb4ba');
+      g.addColorStop(0.84, '#92989e');
+      g.addColorStop(1, '#6f757b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+      // Granite stone speckles
+      for (let i = 0; i < 3600; i++) {
+        const v = rand();
+        ctx.fillStyle = v > 0.68 ? 'rgba(245,247,250,0.26)' : (v < 0.34 ? 'rgba(38,42,46,0.24)' : 'rgba(130,136,142,0.2)');
+        ctx.fillRect(rand() * S, rand() * S, 1.5 + rand() * 2, 1.5 + rand() * 2);
+      }
+      // Stone block joints every half tile
+      for (const jx of [2, S * 0.5]) {
+        ctx.fillStyle = 'rgba(38, 43, 48, 0.52)';
+        ctx.fillRect(jx, 0, 5, S);
+        ctx.fillStyle = 'rgba(235, 240, 245, 0.25)';
+        ctx.fillRect(jx + 5, 0, 2, S);
+      }
+      // Top bevel catchlight
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      ctx.fillRect(0, 0, S, 10);
+      addGrain(ctx, S, rand, 18, 4);
+    });
+
+    // 4. TEX_HAZARD: 45-deg industrial yellow-black diagonal safety stripes with scuff grain
+    TEXTURE_CACHE.canvases[TEX.HAZARD] = makeTex(505, (ctx, S, rand) => {
+      ctx.fillStyle = '#e5b312';
+      ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = '#181b20';
+      const stripe = S / 4; // seamless tileable at 45 deg
+      for (let k = -4; k <= 8; k++) {
+        ctx.beginPath();
+        ctx.moveTo(k * stripe, 0);
+        ctx.lineTo(k * stripe + stripe * 0.52, 0);
+        ctx.lineTo(k * stripe + stripe * 0.52 - S, S);
+        ctx.lineTo(k * stripe - S, S);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Subtle industrial bumper scuffs
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.14)';
+        ctx.fillRect(rand() * S, rand() * S, 8 + rand() * 34, 2 + rand() * 4);
+      }
+      addGrain(ctx, S, rand, 16, 4);
+    });
+
+    // 5. TEX_CAR_PAINT: Fine metallic clearcoat micro-flake + subtle panel contour
+    TEXTURE_CACHE.canvases[TEX.CAR_PAINT] = makeTex(606, (ctx, S, rand) => {
+      const g = ctx.createLinearGradient(0, 0, 0, S);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.42, '#f4f6f9');
+      g.addColorStop(0.54, '#e4e8ee');
+      g.addColorStop(1, '#d3d9e2');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+      // Sleek subtle body beltline catchlight crease
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(0, S * 0.24, S, S * 0.022);
+      // Micro metallic sparkle flakes
+      for (let i = 0; i < 2400; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(110,125,145,0.07)';
+        ctx.fillRect(rand() * S, rand() * S, 1.5, 1.5);
+      }
+      addGrain(ctx, S, rand, 8, 2);
+    });
+
+    // 6. TEX_CAR_GLASS: Smoked automotive glass with ceramic frit border & interior hint
+    TEXTURE_CACHE.canvases[TEX.CAR_GLASS] = makeTex(707, (ctx, S, rand) => {
+      const g = ctx.createLinearGradient(0, 0, S * 0.35, S);
+      g.addColorStop(0, '#30475e');
+      g.addColorStop(0.45, '#1d2d3e');
+      g.addColorStop(1, '#101924');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S, S);
+      // Faint silhouette of car seats/headrests behind glass
+      ctx.fillStyle = 'rgba(8, 13, 20, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(S * 0.16, S * 0.44, S * 0.24, S * 0.42, 26);
+      ctx.roundRect(S * 0.60, S * 0.44, S * 0.24, S * 0.42, 26);
+      ctx.fill();
+      // Diagonal sky specular streak
+      const sg = ctx.createLinearGradient(0, 0, S, S * 0.8);
+      sg.addColorStop(0.28, 'rgba(255,255,255,0)');
+      sg.addColorStop(0.42, 'rgba(215,235,255,0.18)');
+      sg.addColorStop(0.55, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, S, S);
+      // Black rubber window gasket & ceramic frit border
+      ctx.strokeStyle = '#090d13';
+      ctx.lineWidth = 22;
+      ctx.strokeRect(11, 11, S - 22, S - 22);
+      addGrain(ctx, S, rand, 4, 0);
+    });
+
+    // 7. TEX_TIRE: Transparent circular cutout rubber sidewall + 5-spoke machined silver alloy rim & brake disc
+    TEXTURE_CACHE.canvases[TEX.TIRE] = makeTex(808, (ctx, S, rand) => {
+      const cx = S * 0.5, cy = S * 0.5, R = S * 0.485;
+      ctx.clearRect(0, 0, S, S);
+      // Clip everything strictly inside the circular tire outline so alpha=0 outside!
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+      // Rubber tire sidewall
+      const tireG = ctx.createRadialGradient(cx, cy, R * 0.58, cx, cy, R);
+      tireG.addColorStop(0, '#1f242b');
+      tireG.addColorStop(0.4, '#2a3038');
+      tireG.addColorStop(0.85, '#191d23');
+      tireG.addColorStop(1, '#0c0f12');
+      ctx.fillStyle = tireG;
+      ctx.fillRect(0, 0, S, S);
+      // Subtle sidewall ring & tread notches
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.82, 0, Math.PI * 2); ctx.stroke();
+      // Deep wheel barrel + ventilated steel brake rotor
+      ctx.fillStyle = '#0c1015';
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.62, 0, Math.PI * 2); ctx.fill();
+      const discG = ctx.createRadialGradient(cx, cy, R * 0.18, cx, cy, R * 0.48);
+      discG.addColorStop(0, '#3a424c');
+      discG.addColorStop(0.7, '#646e7a');
+      discG.addColorStop(1, '#39414a');
+      ctx.fillStyle = discG;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.46, 0, Math.PI * 2); ctx.fill();
+      // Brake caliper accent
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath(); ctx.arc(cx + R * 0.25, cy - R * 0.12, R * 0.14, -0.7, 0.7); ctx.fill();
+      // Outer machined alloy lip
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.60, 0, Math.PI * 2); ctx.stroke();
+      // 5 sculpted twin alloy spokes
+      for (let i = 0; i < 5; i++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((i * Math.PI * 2) / 5);
+        const spG = ctx.createLinearGradient(-18, 0, 18, 0);
+        spG.addColorStop(0, '#94a3b8');
+        spG.addColorStop(0.45, '#f1f5f9');
+        spG.addColorStop(1, '#64748b');
+        ctx.fillStyle = spG;
+        ctx.beginPath();
+        ctx.moveTo(-16, -R * 0.12);
+        ctx.lineTo(-10, -R * 0.58);
+        ctx.lineTo(10, -R * 0.58);
+        ctx.lineTo(16, -R * 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // Center hub cap + lug bolts
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.16, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5 + Math.PI / 5;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * R * 0.10, cy + Math.sin(a) * R * 0.10, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // 8. TEX_BUILDING: Architectural concrete/stone cladding + multi-story reflective glass windows
+    TEXTURE_CACHE.canvases[TEX.BUILDING] = makeTex(909, (ctx, S, rand) => {
+      ctx.fillStyle = '#b4b8bc';
+      ctx.fillRect(0, 0, S, S);
+      // Stone cladding panel grid
+      const cols = 4, rows = 4;
+      const cw = S / cols, rh = S / rows;
+      for (let r = 0; r < rows; r++) {
+        // Horizontal architectural concrete spandrel ledge
+        ctx.fillStyle = '#9aa1a8';
+        ctx.fillRect(0, r * rh, S, rh * 0.24);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(0, r * rh, S, 3);
+        ctx.fillStyle = 'rgba(30,36,44,0.26)';
+        ctx.fillRect(0, r * rh + rh * 0.24, S, 3);
+        for (let c = 0; c < cols; c++) {
+          const wx = c * cw + 12;
+          const wy = r * rh + rh * 0.30;
+          const ww = cw - 24;
+          const wh = rh * 0.62;
+          // Recessed dark window frame
+          ctx.fillStyle = '#25303d';
+          ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+          // Glass pane with sky reflection + subtle interior tone
+          const lit = rand() > 0.72;
+          const wg = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh);
+          if (lit) {
+            wg.addColorStop(0, '#6a849e');
+            wg.addColorStop(0.55, '#99a8b2');
+            wg.addColorStop(1, '#d8c59e');
+          } else {
+            wg.addColorStop(0, '#446382');
+            wg.addColorStop(0.5, '#2b4057');
+            wg.addColorStop(1, '#1b2838');
+          }
+          ctx.fillStyle = wg;
+          ctx.fillRect(wx, wy, ww, wh);
+          // Horizontal blinds hint
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(wx, wy, ww, wh * (0.18 + rand() * 0.25));
+          // Vertical window mullion
+          ctx.fillStyle = '#334152';
+          ctx.fillRect(wx + ww * 0.5 - 1.5, wy, 3, wh);
+        }
+      }
+      addGrain(ctx, S, rand, 12, 3);
+    });
+
+    // 9. TEX_FOLIAGE: Lush natural layered leaf clusters for hedges & roadside trees
+    TEXTURE_CACHE.canvases[TEX.FOLIAGE] = makeTex(1010, (ctx, S, rand) => {
+      ctx.fillStyle = '#1e3a1f';
+      ctx.fillRect(0, 0, S, S);
+      const palette = ['#1a351c', '#244a25', '#2f5e2c', '#3d7232', '#4f863b', '#699c47'];
+      for (let i = 0; i < 1900; i++) {
+        const x = rand() * S, y = rand() * S;
+        const rx = 5 + rand() * 14, ry = 3 + rand() * 8;
+        const ang = rand() * Math.PI * 2;
+        const col = palette[Math.floor(Math.pow(rand(), 1.15) * palette.length)];
+        ctx.fillStyle = col;
+        for (const ox of [-S, 0, S]) {
+          for (const oy of [-S, 0, S]) {
+            if (x + ox + 16 < 0 || x + ox - 16 > S || y + oy + 16 < 0 || y + oy - 16 > S) continue;
+            ctx.save();
+            ctx.translate(x + ox, y + oy);
+            ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+      addGrain(ctx, S, rand, 14, 4);
+    });
+
+    // 10. TEX_ROAD_PAINT: Weathered thermoplastic road-marking paint with reflective glass-bead grain
+    TEXTURE_CACHE.canvases[TEX.ROAD_PAINT] = makeTex(1111, (ctx, S, rand) => {
+      ctx.fillStyle = '#f2f3ee';
+      ctx.fillRect(0, 0, S, S);
+      for (let i = 0; i < 3200; i++) {
+        const dark = rand() < 0.22;
+        ctx.fillStyle = dark ? `rgba(55,62,70,${0.12 + rand() * 0.22})` : `rgba(255,255,255,${0.15 + rand() * 0.2})`;
+        ctx.fillRect(rand() * S, rand() * S, 1.5 + rand() * 2.5, 1.5 + rand() * 2.5);
+      }
+      addGrain(ctx, S, rand, 18, 3);
+    });
+
+    // 11. TEX_GRILLE: Automotive dark metallic slatted grille / intake honeycomb
+    TEXTURE_CACHE.canvases[TEX.GRILLE] = makeTex(1212, (ctx, S, rand) => {
+      ctx.fillStyle = '#0e131a';
+      ctx.fillRect(0, 0, S, S);
+      for (let y = 0; y < S; y += 32) {
+        const g = ctx.createLinearGradient(0, y, 0, y + 20);
+        g.addColorStop(0, '#475569');
+        g.addColorStop(0.35, '#1e293b');
+        g.addColorStop(1, '#090d14');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y, S, 18);
+      }
+      for (let x = 0; x < S; x += 48) {
+        ctx.fillStyle = 'rgba(148,163,184,0.14)';
+        ctx.fillRect(x, 0, 3, S);
+      }
+      addGrain(ctx, S, rand, 8, 0);
+    });
+
+    // 12. TEX_GARAGE_WALL: Underground garage wall with baseboard, emerald safety stripe & concrete
+    TEXTURE_CACHE.canvases[TEX.GARAGE_WALL] = makeTex(1313, (ctx, S, rand) => {
+      // Upper raw concrete
+      ctx.drawImage(TEXTURE_CACHE.canvases[TEX.CONCRETE], 0, 0);
+      // Lower dark-slate splash baseboard (bottom 26% -> v near 0 in bottom-up UV, drawn at bottom of canvas)
+      ctx.fillStyle = '#36414d';
+      ctx.fillRect(0, S * 0.72, S, S * 0.28);
+      // Clean emerald-green underground parking dado band + white accent line
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(0, S * 0.62, S, S * 0.10);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, S * 0.60, S, S * 0.02);
+      ctx.fillRect(0, S * 0.72, S, S * 0.015);
+      // Subtle floor-level grime gradient
+      const grime = ctx.createLinearGradient(0, S * 0.85, 0, S);
+      grime.addColorStop(0, 'rgba(0,0,0,0)');
+      grime.addColorStop(1, 'rgba(10,14,18,0.48)');
+      ctx.fillStyle = grime;
+      ctx.fillRect(0, S * 0.85, S, S * 0.15);
+      addGrain(ctx, S, rand, 12, 2);
+    });
+
+    // 13. TEX_STOPPER: Molded rubber yellow-black wheel bumper stopper
+    TEXTURE_CACHE.canvases[TEX.STOPPER] = makeTex(1414, (ctx, S, rand) => {
+      ctx.fillStyle = '#1c2026';
+      ctx.fillRect(0, 0, S, S);
+      // Yellow reflective panels alternating with dark rubber
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(S * 0.12, S * 0.12, S * 0.24, S * 0.76);
+      ctx.fillRect(S * 0.64, S * 0.12, S * 0.24, S * 0.76);
+      // Ribbed rubber molding grooves
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      for (let y = 0; y < S; y += 16) ctx.fillRect(0, y, S, 4);
+      addGrain(ctx, S, rand, 16, 2);
+    });
+
+    // Dedicated Cabin Interior Textures (Leather Dashboard + Woven Pillar Fabric)
+    const leatherC = document.createElement('canvas');
+    leatherC.width = 128; leatherC.height = 128;
+    const lCtx = leatherC.getContext('2d');
+    const lRand = makePRNG(1515);
+    lCtx.fillStyle = '#151c27';
+    lCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 650; i++) {
+      const x = lRand() * 128, y = lRand() * 128, r = 1.4 + lRand() * 2.2;
+      lCtx.fillStyle = lRand() > 0.5 ? 'rgba(255,255,255,0.038)' : 'rgba(0,0,0,0.22)';
+      lCtx.beginPath(); lCtx.arc(x, y, r, 0, Math.PI * 2); lCtx.fill();
+    }
+    TEXTURE_CACHE.cabinLeather = leatherC;
+
+    const fabricC = document.createElement('canvas');
+    fabricC.width = 64; fabricC.height = 64;
+    const fCtx = fabricC.getContext('2d');
+    fCtx.fillStyle = '#121822';
+    fCtx.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 3) {
+      for (let x = 0; x < 64; x += 3) {
+        const odd = ((x + y) / 3) % 2 === 0;
+        fCtx.fillStyle = odd ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.16)';
+        fCtx.fillRect(x, y, 2, 2);
+      }
+    }
+    TEXTURE_CACHE.cabinFabric = fabricC;
+
+    TEXTURE_CACHE.built = true;
+    return TEXTURE_CACHE;
+  }
+
+  function get2DPatterns(ctx) {
+    buildProceduralTextures();
+    let p = TEXTURE_CACHE.patterns2D.get(ctx);
+    if (!p) {
+      p = {
+        asphalt: ctx.createPattern(TEXTURE_CACHE.canvases[TEX.ASPHALT], 'repeat'),
+        epoxy: ctx.createPattern(TEXTURE_CACHE.canvases[TEX.EPOXY], 'repeat'),
+        concrete: ctx.createPattern(TEXTURE_CACHE.canvases[TEX.CONCRETE], 'repeat'),
+        curb: ctx.createPattern(TEXTURE_CACHE.canvases[TEX.CURB], 'repeat'),
+        hazard: ctx.createPattern(TEXTURE_CACHE.canvases[TEX.HAZARD], 'repeat'),
+        leather: ctx.createPattern(TEXTURE_CACHE.cabinLeather, 'repeat'),
+        fabric: ctx.createPattern(TEXTURE_CACHE.cabinFabric, 'repeat'),
+      };
+      TEXTURE_CACHE.patterns2D.set(ctx, p);
+    }
+    return p;
+  }
+
+  /* =========================================================================
+   * 8B. WEBGL 2 REALISTIC PBR-LITE 3D ENGINE (Anisotropic Textures, Z-Buffer,
+   *     Fresnel Reflections, Garage Light Pools, Procedural Sky & Soft AO)
+   * ========================================================================= */
+  const GL_STRIDE_FLOATS = 16; // aPos(3), aNorm(3), aUvLayer(3), aColor(4), aMat(3)
+
+  const gl3D = {
+    initialized: false,
+    supported: false,
+    canvas: null,
+    gl: null,
+    skyProg: null,
+    meshProg: null,
+    skyVao: null,
+    texArray: null,
+    staticOpaqueVao: null,
+    staticOpaqueBuf: null,
+    staticOpaqueCount: 0,
+    staticDecalVao: null,
+    staticDecalBuf: null,
+    staticDecalCount: 0,
+    dynVao: null,
+    dynBuf: null,
+    dynCapacityFloats: 0,
+    sceneDirty: true,
+    uSky: {},
+    uMesh: {},
+  };
+
+  function compileShader(gl, type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn('WebGL2 shader compile error:', gl.getShaderInfoLog(sh));
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  }
+
+  function linkProgram(gl, vsSrc, fsSrc) {
+    const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return null;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.warn('WebGL2 program link error:', gl.getProgramInfoLog(prog));
+      gl.deleteProgram(prog);
+      return null;
+    }
+    return prog;
+  }
+
+  function setupMeshVao(gl, buf) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const stride = GL_STRIDE_FLOATS * 4;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 36);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, stride, 52);
+    gl.bindVertexArray(null);
+    return vao;
+  }
+
+  function initWebGL2() {
+    if (gl3D.initialized) return gl3D.supported;
+    gl3D.initialized = true;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: true,
+      depth: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    });
+    if (!gl) {
+      gl3D.supported = false;
+      return false;
+    }
+
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      gl3D.supported = false;
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      gl3D.initialized = false;
+      gl3D.sceneDirty = true;
+      initWebGL2();
+    });
+
+    const skyVS = `#version 300 es
+      layout(location = 0) in vec2 aQuad;
+      out vec2 vNdc;
+      void main() {
+        vNdc = aQuad;
+        gl_Position = vec4(aQuad, 0.9999, 1.0);
+      }
+    `;
+
+    const skyFS = `#version 300 es
+      precision highp float;
+      in vec2 vNdc;
+      out vec4 fragColor;
+
+      uniform vec3 uCamFwd;
+      uniform vec3 uCamRight;
+      uniform float uCosP;
+      uniform float uSinP;
+      uniform float uInvScaleX;
+      uniform float uInvScaleY;
+      uniform float uMirrorSign;
+      uniform float uIsGarage;
+      uniform float uTime;
+      uniform vec3 uSunDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * vnoise(p);
+          p = p * 2.04 + vec2(17.1, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        // Reconstruct exact world ray matching camera projection!
+        float rx = vNdc.x * uInvScaleX * uMirrorSign;
+        float up = vNdc.y * uInvScaleY;
+        float depth = 1.0;
+        float ry = depth * uCosP - up * uSinP;
+        float dz = depth * uSinP + up * uCosP;
+        vec3 dir = normalize(uCamRight * rx + uCamFwd * ry + vec3(0.0, 0.0, dz));
+
+        if (uIsGarage > 0.5) {
+          float g = smoothstep(-0.25, 0.35, dir.z);
+          vec3 col = mix(vec3(0.09, 0.11, 0.15), vec3(0.16, 0.19, 0.24), g);
+          fragColor = vec4(col, 1.0);
+          return;
+        }
+
+        // Realistic outdoor daylight Rayleigh sky + sun disk + clouds + distant skyline
+        float elev = clamp(dir.z, 0.0, 1.0);
+        vec3 zenith = vec3(0.15, 0.36, 0.68);
+        vec3 midSky = vec3(0.42, 0.65, 0.88);
+        vec3 horizon = vec3(0.84, 0.89, 0.94);
+        vec3 sky = mix(horizon, midSky, pow(elev, 0.42));
+        sky = mix(sky, zenith, pow(elev, 1.15));
+
+        // Warm Mie sun halo & solar disk
+        float sunAmt = max(dot(dir, uSunDir), 0.0);
+        sky += vec3(1.0, 0.92, 0.76) * pow(sunAmt, 10.0) * 0.24;
+        sky += vec3(1.0, 0.97, 0.88) * pow(sunAmt, 180.0) * 0.85;
+
+        // Soft drifting cumulus clouds above horizon
+        if (dir.z > 0.02) {
+          vec2 cloudUV = dir.xy / (dir.z + 0.18) * 1.15 + vec2(uTime * 0.008, uTime * 0.003);
+          float c = fbm(cloudUV);
+          float cloudMask = smoothstep(0.48, 0.78, c) * smoothstep(0.02, 0.16, dir.z) * (1.0 - smoothstep(0.65, 0.98, dir.z) * 0.5);
+          vec3 cloudCol = mix(vec3(0.84, 0.88, 0.93), vec3(1.0, 0.99, 0.97), 0.55 + 0.45 * sunAmt);
+          sky = mix(sky, cloudCol, cloudMask * 0.65);
+        }
+
+        // Distant subtle hazy urban skyline along horizon
+        float az = atan(dir.y, dir.x);
+        float cityH = 0.016 + 0.022 * step(0.45, fract(az * 7.5)) * vnoise(vec2(az * 14.0, 1.3))
+                    + 0.015 * vnoise(vec2(az * 31.0, 4.7));
+        if (dir.z > -0.02 && dir.z < cityH) {
+          float blend = smoothstep(cityH, cityH - 0.005, dir.z);
+          sky = mix(sky, vec3(0.55, 0.62, 0.70), blend * 0.55);
+        }
+
+        // Below-horizon distant ground mist
+        if (dir.z < 0.0) {
+          float gd = smoothstep(0.0, -0.15, dir.z);
+          sky = mix(horizon * 0.82, vec3(0.24, 0.27, 0.31), gd);
+        }
+
+        fragColor = vec4(sky, 1.0);
+      }
+    `;
+
+    const meshVS = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in vec3 aUvLayer;
+      layout(location = 3) in vec4 aColor;
+      layout(location = 4) in vec3 aMat;
+
+      uniform vec3 uCamPos;
+      uniform vec3 uCamFwd;
+      uniform vec3 uCamRight;
+      uniform float uCosP;
+      uniform float uSinP;
+      uniform float uScaleX;
+      uniform float uScaleY;
+      uniform float uMirrorSign;
+
+      out vec3 vWorldPos;
+      out vec3 vNorm;
+      out vec3 vUvLayer;
+      out vec4 vColor;
+      out vec3 vMat;
+      out float vDepth;
+
+      void main() {
+        vec3 d = aPos - uCamPos;
+        float rx = dot(d.xy, uCamRight.xy);
+        float ry = dot(d.xy, uCamFwd.xy);
+        float depth = ry * uCosP + d.z * uSinP;
+        float up = -ry * uSinP + d.z * uCosP;
+
+        float nearP = 0.14;
+        float farP = 110.0;
+        float clipX = uMirrorSign * rx * uScaleX;
+        float clipY = up * uScaleY;
+        float clipZ = (depth * (farP + nearP) - 2.0 * farP * nearP) / (farP - nearP);
+
+        gl_Position = vec4(clipX, clipY, clipZ, depth);
+        vWorldPos = aPos;
+        vNorm = aNorm;
+        vUvLayer = aUvLayer;
+        vColor = aColor;
+        vMat = aMat;
+        vDepth = depth;
+      }
+    `;
+
+    const meshFS = `#version 300 es
+      precision highp float;
+      precision highp sampler2DArray;
+
+      in vec3 vWorldPos;
+      in vec3 vNorm;
+      in vec3 vUvLayer;
+      in vec4 vColor;
+      in vec3 vMat;
+      in float vDepth;
+
+      uniform sampler2DArray uTexArray;
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform float uIsGarage;
+      uniform vec2 uArenaSize;
+
+      out vec4 fragColor;
+
+      vec3 envSample(vec3 r, float isGarage) {
+        if (isGarage > 0.5) {
+          float top = smoothstep(-0.1, 0.7, r.z);
+          return mix(vec3(0.11, 0.14, 0.17), vec3(0.32, 0.37, 0.42), top);
+        }
+        float e = clamp(r.z, 0.0, 1.0);
+        vec3 sky = mix(vec3(0.76, 0.84, 0.92), vec3(0.20, 0.46, 0.78), pow(e, 0.65));
+        float sun = pow(max(dot(r, uSunDir), 0.0), 48.0);
+        sky += vec3(1.0, 0.94, 0.80) * sun * 0.9;
+        vec3 gnd = vec3(0.22, 0.25, 0.29);
+        return mix(gnd, sky, smoothstep(-0.08, 0.08, r.z));
+      }
+
+      vec3 acesToneMap(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      void main() {
+        vec3 N = normalize(vNorm);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        if (dot(N, V) < 0.0) N = -N;
+
+        float roughness = clamp(vMat.x, 0.05, 1.0);
+        float metalness = clamp(vMat.y, 0.0, 1.0);
+        float emissive = vMat.z;
+
+        vec4 texCol = (vUvLayer.z < -0.5)
+          ? vec4(1.0)
+          : texture(uTexArray, vec3(vUvLayer.xy, floor(vUvLayer.z + 0.5)));
+        vec3 albedo = texCol.rgb * vColor.rgb;
+        float alpha = texCol.a * vColor.a;
+        if (alpha < 0.01) discard;
+
+        // Soft shadow / unlit decal shortcut
+        if (alpha < 0.98 && emissive < 0.01 && metalness < 0.05 && roughness > 0.92) {
+          fragColor = vec4(albedo, alpha);
+          return;
+        }
+
+        vec3 lit = vec3(0.0);
+        float NdotV = max(dot(N, V), 0.001);
+        float fresnel = pow(1.0 - NdotV, 4.0);
+        float specPow = mix(96.0, 8.0, roughness * roughness);
+        float specStrength = mix(0.95, 0.06, roughness);
+
+        if (uIsGarage > 0.5) {
+          // Underground garage architectural bounce + analytical fluorescent tube strips!
+          float hemi = N.z * 0.5 + 0.5;
+          vec3 amb = mix(vec3(0.15, 0.18, 0.21), vec3(0.30, 0.34, 0.39), hemi);
+          lit += albedo * amb;
+
+          // Nearest overhead fluorescent strip along main aisle (every 5.5m)
+          float stripX = clamp(floor((vWorldPos.x - 3.0) / 5.5 + 0.5) * 5.5 + 3.0, 3.0, uArenaSize.x - 2.5);
+          float clX = clamp(vWorldPos.x, stripX - 1.15, stripX + 1.15);
+          vec3 lightPos1 = vec3(clX, uArenaSize.y * 0.5, 3.12);
+          vec3 L1 = lightPos1 - vWorldPos;
+          float d1 = length(L1);
+          vec3 Ld1 = L1 / max(d1, 0.01);
+          float att1 = 1.0 / (1.0 + 0.045 * d1 * d1);
+          float NdotL1 = max(dot(N, Ld1), 0.0);
+          vec3 H1 = normalize(Ld1 + V);
+          float spec1 = pow(max(dot(N, H1), 0.0), specPow) * specStrength;
+          vec3 tubeCol = vec3(0.92, 0.97, 1.0);
+          lit += (albedo * NdotL1 * 1.12 + tubeCol * spec1 * 0.95) * tubeCol * att1;
+
+          // Secondary bay fill strip (keeps side parked bays cleanly legible)
+          float sideY = vWorldPos.y < uArenaSize.y * 0.5 ? 3.2 : (uArenaSize.y - 3.2);
+          vec3 lightPos2 = vec3(clX, sideY, 3.10);
+          vec3 L2 = lightPos2 - vWorldPos;
+          float d2 = length(L2);
+          vec3 Ld2 = L2 / max(d2, 0.01);
+          float att2 = 1.0 / (1.0 + 0.065 * d2 * d2);
+          float NdotL2 = max(dot(N, Ld2), 0.0);
+          vec3 H2 = normalize(Ld2 + V);
+          float spec2 = pow(max(dot(N, H2), 0.0), specPow) * specStrength;
+          lit += (albedo * NdotL2 * 0.55 + tubeCol * spec2 * 0.45) * vec3(0.85, 0.93, 1.0) * att2;
+
+          // Subtle glossy epoxy/paint environment reflection
+          vec3 R = reflect(-V, N);
+          vec3 env = envSample(R, 1.0);
+          float reflAmt = mix(0.04, 0.62, fresnel) * (1.0 - roughness) + metalness * 0.25 * (1.0 - roughness);
+          lit = mix(lit, lit * (1.0 - metalness * 0.35) + env, clamp(reflAmt, 0.0, 0.65));
+        } else {
+          // Outdoor bright natural daylight PBR-lite
+          float hemi = N.z * 0.5 + 0.5;
+          vec3 skyAmb = vec3(0.46, 0.58, 0.72);
+          vec3 gndAmb = vec3(0.28, 0.26, 0.24);
+          vec3 amb = mix(gndAmb, skyAmb, hemi) * 0.72;
+          lit += albedo * amb;
+
+          // Crisp warm sunlight + cool sky fill from opposite azimuth
+          float NdotL = max(dot(N, uSunDir), 0.0);
+          vec3 sunCol = vec3(1.06, 1.01, 0.93);
+          vec3 H = normalize(uSunDir + V);
+          float spec = pow(max(dot(N, H), 0.0), specPow) * specStrength;
+          lit += (albedo * NdotL * 0.88 + sunCol * spec * 0.78) * sunCol;
+
+          vec3 fillDir = normalize(vec3(-uSunDir.x, -uSunDir.y, 0.45));
+          float NdotF = max(dot(N, fillDir), 0.0);
+          lit += albedo * NdotF * vec3(0.18, 0.23, 0.30);
+
+          // Sky/horizon Fresnel clearcoat reflection on cars & glass
+          vec3 R = reflect(-V, N);
+          vec3 env = envSample(R, 0.0);
+          float reflAmt = mix(0.03, 0.72, fresnel) * (1.0 - roughness) + metalness * 0.32 * (1.0 - roughness);
+          lit += env * clamp(reflAmt, 0.0, 0.78);
+        }
+
+        // Self-illuminated emissive (headlights, taillights, garage fluorescent tubes, exit signs)
+        lit += albedo * emissive;
+
+        // Atmospheric distance fog
+        float fogDist = max(0.0, vDepth);
+        if (uIsGarage > 0.5) {
+          float fog = 1.0 - exp(-pow(fogDist * 0.028, 1.6));
+          lit = mix(lit, vec3(0.11, 0.14, 0.19), clamp(fog, 0.0, 0.78));
+        } else {
+          float fog = 1.0 - exp(-pow(max(0.0, fogDist - 12.0) * 0.018, 1.5));
+          lit = mix(lit, vec3(0.74, 0.81, 0.89), clamp(fog, 0.0, 0.68));
+        }
+
+        // Filmic ACES tone map (lift slightly for crisp sunlit daytime readability)
+        vec3 mapped = acesToneMap(lit * 1.12);
+        fragColor = vec4(mapped, alpha);
+      }
+    `;
+
+    const skyProg = linkProgram(gl, skyVS, skyFS);
+    const meshProg = linkProgram(gl, meshVS, meshFS);
+    if (!skyProg || !meshProg) {
+      gl3D.supported = false;
+      return false;
+    }
+
+    // Upload 14-layer 512x512 TEXTURE_2D_ARRAY with mipmaps & anisotropic filtering!
+    const tc = buildProceduralTextures();
+    const S = tc.size;
+    const texArray = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArray);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, S, S, TEX.COUNT);
+    for (let i = 0; i < TEX.COUNT; i++) {
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, tc.canvases[i]);
+    }
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    if (aniso) {
+      const maxAniso = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+      gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+    }
+
+    // Fullscreen sky quad VAO
+    const skyVao = gl.createVertexArray();
+    const skyBuf = gl.createBuffer();
+    gl.bindVertexArray(skyVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    const staticOpaqueBuf = gl.createBuffer();
+    const staticDecalBuf = gl.createBuffer();
+    const dynBuf = gl.createBuffer();
+
+    gl3D.canvas = canvas;
+    gl3D.gl = gl;
+    gl3D.skyProg = skyProg;
+    gl3D.meshProg = meshProg;
+    gl3D.skyVao = skyVao;
+    gl3D.texArray = texArray;
+    gl3D.staticOpaqueBuf = staticOpaqueBuf;
+    gl3D.staticOpaqueVao = setupMeshVao(gl, staticOpaqueBuf);
+    gl3D.staticDecalBuf = staticDecalBuf;
+    gl3D.staticDecalVao = setupMeshVao(gl, staticDecalBuf);
+    gl3D.dynBuf = dynBuf;
+    gl3D.dynVao = setupMeshVao(gl, dynBuf);
+
+    gl3D.uSky = {
+      camFwd: gl.getUniformLocation(skyProg, 'uCamFwd'),
+      camRight: gl.getUniformLocation(skyProg, 'uCamRight'),
+      cosP: gl.getUniformLocation(skyProg, 'uCosP'),
+      sinP: gl.getUniformLocation(skyProg, 'uSinP'),
+      invScaleX: gl.getUniformLocation(skyProg, 'uInvScaleX'),
+      invScaleY: gl.getUniformLocation(skyProg, 'uInvScaleY'),
+      mirrorSign: gl.getUniformLocation(skyProg, 'uMirrorSign'),
+      isGarage: gl.getUniformLocation(skyProg, 'uIsGarage'),
+      time: gl.getUniformLocation(skyProg, 'uTime'),
+      sunDir: gl.getUniformLocation(skyProg, 'uSunDir'),
+    };
+    gl3D.uMesh = {
+      camPos: gl.getUniformLocation(meshProg, 'uCamPos'),
+      camFwd: gl.getUniformLocation(meshProg, 'uCamFwd'),
+      camRight: gl.getUniformLocation(meshProg, 'uCamRight'),
+      cosP: gl.getUniformLocation(meshProg, 'uCosP'),
+      sinP: gl.getUniformLocation(meshProg, 'uSinP'),
+      scaleX: gl.getUniformLocation(meshProg, 'uScaleX'),
+      scaleY: gl.getUniformLocation(meshProg, 'uScaleY'),
+      mirrorSign: gl.getUniformLocation(meshProg, 'uMirrorSign'),
+      texArray: gl.getUniformLocation(meshProg, 'uTexArray'),
+      sunDir: gl.getUniformLocation(meshProg, 'uSunDir'),
+      isGarage: gl.getUniformLocation(meshProg, 'uIsGarage'),
+      arenaSize: gl.getUniformLocation(meshProg, 'uArenaSize'),
+    };
+
+    gl3D.supported = true;
+    gl3D.sceneDirty = true;
+    return true;
+  }
+
+  /* ---- Mesh Builder Helpers for Textured Sculpted 3D Geometry ---- */
+  function createMeshBuilder() {
+    const data = [];
+    function vert(x, y, z, nx, ny, nz, u, v, layer, r, g, b, a, rough, metal, emis) {
+      data.push(x, y, z, nx, ny, nz, u, v, layer, r, g, b, a, rough, metal, emis);
+    }
+    function quad(p0, p1, p2, p3, nx, ny, nz, uv0, uv1, uv2, uv3, layer, col, rough, metal, emis = 0) {
+      const r = col[0], g = col[1], b = col[2], a = col.length > 3 ? col[3] : 1;
+      vert(p0[0], p0[1], p0[2], nx, ny, nz, uv0[0], uv0[1], layer, r, g, b, a, rough, metal, emis);
+      vert(p1[0], p1[1], p1[2], nx, ny, nz, uv1[0], uv1[1], layer, r, g, b, a, rough, metal, emis);
+      vert(p2[0], p2[1], p2[2], nx, ny, nz, uv2[0], uv2[1], layer, r, g, b, a, rough, metal, emis);
+      vert(p0[0], p0[1], p0[2], nx, ny, nz, uv0[0], uv0[1], layer, r, g, b, a, rough, metal, emis);
+      vert(p2[0], p2[1], p2[2], nx, ny, nz, uv2[0], uv2[1], layer, r, g, b, a, rough, metal, emis);
+      vert(p3[0], p3[1], p3[2], nx, ny, nz, uv3[0], uv3[1], layer, r, g, b, a, rough, metal, emis);
+    }
+    function quadAutoNorm(p0, p1, p2, p3, uv0, uv1, uv2, uv3, layer, col, rough, metal, emis = 0, normHint = null) {
+      let nx, ny, nz;
+      if (normHint) {
+        const l = Math.hypot(normHint[0], normHint[1], normHint[2]) || 1;
+        nx = normHint[0] / l; ny = normHint[1] / l; nz = normHint[2] / l;
+      } else {
+        const ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2];
+        const bx = p3[0] - p0[0], by = p3[1] - p0[1], bz = p3[2] - p0[2];
+        nx = ay * bz - az * by;
+        ny = az * bx - ax * bz;
+        nz = ax * by - ay * bx;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+      }
+      quad(p0, p1, p2, p3, nx, ny, nz, uv0, uv1, uv2, uv3, layer, col, rough, metal, emis);
+    }
+    function box(cx, cy, z0, z1, L, W, angle, layer, col, rough, metal, tileScale = 1, topLayer = null, topCol = null, emis = 0, includeBottom = false) {
+      const fx = Math.cos(angle), fy = Math.sin(angle);
+      const px = -fy, py = fx;
+      const hl = L * 0.5, hw = W * 0.5, h = z1 - z0;
+      const b0 = [cx + fx * hl - px * hw, cy + fy * hl - py * hw, z0];
+      const b1 = [cx + fx * hl + px * hw, cy + fy * hl + py * hw, z0];
+      const b2 = [cx - fx * hl + px * hw, cy - fy * hl + py * hw, z0];
+      const b3 = [cx - fx * hl - px * hw, cy - fy * hl - py * hw, z0];
+      const t0 = [b0[0], b0[1], z1], t1 = [b1[0], b1[1], z1], t2 = [b2[0], b2[1], z1], t3 = [b3[0], b3[1], z1];
+      const uL = tileScale > 0 ? L / tileScale : 1;
+      const uW = tileScale > 0 ? W / tileScale : 1;
+      const vH = tileScale > 0 ? h / tileScale : 1;
+      const tl = topLayer !== null ? topLayer : layer;
+      const tc = topCol || col;
+      // Front (+fx), Rear (-fx), Right (+px), Left (-px), Top (+z)
+      quad(b0, b1, t1, t0, fx, fy, 0, [0, vH], [uW, vH], [uW, 0], [0, 0], layer, col, rough, metal, emis);
+      quad(b2, b3, t3, t2, -fx, -fy, 0, [0, vH], [uW, vH], [uW, 0], [0, 0], layer, col, rough, metal, emis);
+      quad(b1, b2, t2, t1, px, py, 0, [0, vH], [uL, vH], [uL, 0], [0, 0], layer, col, rough, metal, emis);
+      quad(b3, b0, t0, t3, -px, -py, 0, [0, vH], [uL, vH], [uL, 0], [0, 0], layer, col, rough, metal, emis);
+      quad(t0, t1, t2, t3, 0, 0, 1, [0, 0], [uW, 0], [uW, uL], [0, uL], tl, tc, rough, metal, emis);
+      if (includeBottom) {
+        quad(b3, b2, b1, b0, 0, 0, -1, [0, 0], [uW, 0], [uW, uL], [0, uL], tl, tc, rough, metal, emis);
+      }
+    }
+    return { data, vert, quad, quadAutoNorm, box };
+  }
+
+  /* Push a feathered multi-layer Ambient Occlusion shadow quad under an object */
+  function pushSoftShadow(mb, cx, cy, L, W, angle, opacity = 0.52, z = 0.004) {
+    const fx = Math.cos(angle), fy = Math.sin(angle);
+    const px = -fy, py = fx;
+    const layers = [
+      { dl: 0.42, dw: 0.36, a: opacity * 0.28 },
+      { dl: 0.16, dw: 0.14, a: opacity * 0.42 },
+      { dl: -0.06, dw: -0.06, a: opacity * 0.55 },
+    ];
+    for (let i = 0; i < layers.length; i++) {
+      const hl = (L + layers[i].dl) * 0.5;
+      const hw = (W + layers[i].dw) * 0.5;
+      const zz = z + i * 0.0006;
+      const p0 = [cx + fx * hl - px * hw, cy + fy * hl - py * hw, zz];
+      const p1 = [cx + fx * hl + px * hw, cy + fy * hl + py * hw, zz];
+      const p2 = [cx - fx * hl + px * hw, cy - fy * hl + py * hw, zz];
+      const p3 = [cx - fx * hl - px * hw, cy - fy * hl - py * hw, zz];
+      mb.quad(p0, p1, p2, p3, 0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0, 0, 0, layers[i].a], 0.98, 0.0);
+    }
+  }
+
+  /* Push a realistic 3D wheel (cylindrical tread + textured alloy rim face) */
+  function pushWheel3D(mb, wx, wy, zCenter, radius, width, angle) {
+    const fx = Math.cos(angle), fy = Math.sin(angle);
+    const px = -fy, py = fx;
+    const hw = width * 0.5;
+    const segs = 12;
+    const darkRubber = [0.14, 0.16, 0.19, 1];
+    const rimTint = [0.95, 0.97, 1.0, 1];
+
+    // Tire tread cylinder around wheel perimeter
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0);
+      const c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const p0 = [wx + fx * c0 * radius - px * hw, wy + fy * c0 * radius - py * hw, zCenter + s0 * radius];
+      const p1 = [wx + fx * c0 * radius + px * hw, wy + fy * c0 * radius + py * hw, zCenter + s0 * radius];
+      const p2 = [wx + fx * c1 * radius + px * hw, wy + fy * c1 * radius + py * hw, zCenter + s1 * radius];
+      const p3 = [wx + fx * c1 * radius - px * hw, wy + fy * c1 * radius - py * hw, zCenter + s1 * radius];
+      const nx = fx * (c0 + c1) * 0.5, ny = fy * (c0 + c1) * 0.5, nz = (s0 + s1) * 0.5;
+      mb.quad(p0, p1, p2, p3, nx, ny, nz, [0, 0], [1, 0], [1, 0.25], [0, 0.25], TEX.ASPHALT, darkRubber, 0.85, 0.04);
+    }
+    // Outer & inner wheel rim discs (textured with 5-spoke alloy rim!)
+    for (const side of [-1, 1]) {
+      const sy = side * (hw + 0.004);
+      const q0 = [wx - fx * radius + px * sy, wy - fy * radius + py * sy, zCenter - radius];
+      const q1 = [wx + fx * radius + px * sy, wy + fy * radius + py * sy, zCenter - radius];
+      const q2 = [wx + fx * radius + px * sy, wy + fy * radius + py * sy, zCenter + radius];
+      const q3 = [wx - fx * radius + px * sy, wy - fy * radius + py * sy, zCenter + radius];
+      mb.quad(q0, q1, q2, q3, px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.TIRE, rimTint, 0.34, 0.45);
+    }
+  }
+
+  /* Push a sculpted multi-part realistic parked 3D sedan/SUV */
+  function pushRealisticCarMesh(mb, decalMb, ob) {
+    const { x: cx, y: cy, length: L, width: W, angle, color } = ob;
+    const fx = Math.cos(angle), fy = Math.sin(angle);
+    const px = -fy, py = fx;
+    const hl = L * 0.5, hw = W * 0.5;
+    const bodyCol = hexToRgb01(color || '#94a3b8');
+    const darkTrim = [0.11, 0.13, 0.16, 1];
+    const chromeCol = [0.82, 0.86, 0.90, 1];
+    const glassCol = [0.85, 0.92, 1.0, 1];
+
+    function pt(u, v, z) {
+      return [cx + fx * u + px * v, cy + fy * u + py * v, z];
+    }
+
+    // Ground contact AO shadow
+    pushSoftShadow(decalMb, cx, cy, L + 0.12, W + 0.08, angle, 0.58);
+
+    // 1. Dark lower rocker sill / bumper skirt
+    mb.box(cx, cy, 0.15, 0.34, L * 0.98, W * 0.94, angle, TEX.CAR_PAINT, darkTrim, 0.65, 0.12, 0);
+
+    // 2. Sculpted main metallic chassis (tapered hood nose + crisp beltline)
+    mb.box(cx, cy, 0.33, 0.84, L * 0.99, W, angle, TEX.CAR_PAINT, bodyCol, 0.19, 0.52, 0);
+
+    // Slight sloped front hood cap (gives aerodynamic sedan nose instead of flat brick!)
+    const hF = hl * 0.99, hM = hl * 0.34;
+    mb.quadAutoNorm(
+      pt(hF, -hw * 0.96, 0.78), pt(hF, hw * 0.96, 0.78),
+      pt(hM, hw * 0.98, 0.88), pt(hM, -hw * 0.98, 0.88),
+      [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bodyCol, 0.16, 0.58, 0, [fx * 0.18, fy * 0.18, 0.98]
+    );
+
+    // 3. 4 real 3D wheels with round rubber tires & 5-spoke alloy rims
+    const wheelR = 0.32, wheelW = 0.22;
+    const fAxle = L * 0.30, rAxle = -L * 0.31;
+    const wTrack = hw - wheelW * 0.5 + 0.025;
+    pushWheel3D(mb, cx + fx * fAxle - px * wTrack, cy + fy * fAxle - py * wTrack, wheelR, wheelR, wheelW, angle);
+    pushWheel3D(mb, cx + fx * fAxle + px * wTrack, cy + fy * fAxle + py * wTrack, wheelR, wheelR, wheelW, angle);
+    pushWheel3D(mb, cx + fx * rAxle - px * wTrack, cy + fy * rAxle - py * wTrack, wheelR, wheelR, wheelW, angle);
+    pushWheel3D(mb, cx + fx * rAxle + px * wTrack, cy + fy * rAxle + py * wTrack, wheelR, wheelR, wheelW, angle);
+
+    // 4. Sloped Greenhouse / Cabin frustum with reflective automotive glass
+    const cabU = -L * 0.06;
+    const bHL = L * 0.285, bHW = hw * 0.89;
+    const tHL = L * 0.185, tHW = hw * 0.72;
+    const zB = 0.84, zT = 1.43;
+    const cb = [
+      pt(cabU + bHL, -bHW, zB), pt(cabU + bHL, bHW, zB),
+      pt(cabU - bHL,  bHW, zB), pt(cabU - bHL, -bHW, zB),
+    ];
+    const ct = [
+      pt(cabU + tHL, -tHW, zT), pt(cabU + tHL, tHW, zT),
+      pt(cabU - tHL,  tHW, zT), pt(cabU - tHL, -tHW, zT),
+    ];
+    // Windshield, Rear glass, Right & Left side glass
+    mb.quadAutoNorm(cb[0], cb[1], ct[1], ct[0], [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_GLASS, glassCol, 0.07, 0.86, 0, [fx * 0.78, fy * 0.78, 0.62]);
+    mb.quadAutoNorm(cb[2], cb[3], ct[3], ct[2], [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_GLASS, glassCol, 0.07, 0.86, 0, [-fx * 0.78, -fy * 0.78, 0.62]);
+    mb.quadAutoNorm(cb[1], cb[2], ct[2], ct[1], [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_GLASS, glassCol, 0.08, 0.82, 0, [px * 0.92, py * 0.92, 0.38]);
+    mb.quadAutoNorm(cb[3], cb[0], ct[0], ct[3], [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_GLASS, glassCol, 0.08, 0.82, 0, [-px * 0.92, -py * 0.92, 0.38]);
+    // Painted roof + panoramic dark glass sunroof center
+    mb.quad(ct[0], ct[1], ct[2], ct[3], 0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, bodyCol, 0.17, 0.55);
+    mb.quad(
+      pt(cabU + tHL * 0.68, -tHW * 0.72, zT + 0.008),
+      pt(cabU + tHL * 0.68,  tHW * 0.72, zT + 0.008),
+      pt(cabU - tHL * 0.58,  tHW * 0.72, zT + 0.008),
+      pt(cabU - tHL * 0.58, -tHW * 0.72, zT + 0.008),
+      0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_GLASS, [0.5, 0.58, 0.68, 1], 0.06, 0.90
+    );
+
+    // 5. External Side Mirrors & Chrome Door Handles on both flanks
+    for (const side of [-1, 1]) {
+      const mCx = cx + fx * (L * 0.14) + px * (side * (hw + 0.08));
+      const mCy = cy + fy * (L * 0.14) + py * (side * (hw + 0.08));
+      mb.box(mCx, mCy, 0.82, 0.94, 0.14, 0.16, angle, TEX.CAR_PAINT, bodyCol, 0.2, 0.5, 0);
+      // Chrome window sill strip
+      const vS = side * (hw + 0.008);
+      mb.quad(
+        pt(cabU - bHL * 0.92, vS, 0.82), pt(cabU + bHL * 0.92, vS, 0.82),
+        pt(cabU + bHL * 0.92, vS, 0.85), pt(cabU - bHL * 0.92, vS, 0.85),
+        px * side, py * side, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, chromeCol, 0.14, 0.90
+      );
+      // Front & rear door handles
+      for (const hu of [L * 0.04, -L * 0.17]) {
+        mb.quad(
+          pt(hu - 0.09, vS + side * 0.01, 0.72), pt(hu + 0.09, vS + side * 0.01, 0.72),
+          pt(hu + 0.09, vS + side * 0.01, 0.76), pt(hu - 0.09, vS + side * 0.01, 0.76),
+          px * side, py * side, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, chromeCol, 0.15, 0.85
+        );
+      }
+    }
+
+    // 6. Front Fascia: Slatted grille, Xenon LED Headlights & License Plate
+    const uF = hl * 0.99 + 0.012;
+    mb.quad(
+      pt(uF, -hw * 0.44, 0.36), pt(uF, hw * 0.44, 0.36),
+      pt(uF, hw * 0.44, 0.62), pt(uF, -hw * 0.44, 0.62),
+      fx, fy, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.GRILLE, [1, 1, 1, 1], 0.42, 0.45
+    );
+    // Chrome grille surround bar
+    mb.quad(
+      pt(uF + 0.005, -hw * 0.46, 0.61), pt(uF + 0.005, hw * 0.46, 0.61),
+      pt(uF + 0.005, hw * 0.46, 0.64), pt(uF + 0.005, -hw * 0.46, 0.64),
+      fx, fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, chromeCol, 0.12, 0.92
+    );
+    for (const side of [-1, 1]) {
+      const a = Math.min(side * hw * 0.48, side * hw * 0.90);
+      const b = Math.max(side * hw * 0.48, side * hw * 0.90);
+      mb.quad(
+        pt(uF, a, 0.54), pt(uF, b, 0.54), pt(uF, b, 0.72), pt(uF, a, 0.72),
+        fx, fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, [1.0, 0.97, 0.88, 1], 0.12, 0.3, 0.75
+      );
+    }
+    mb.quad(
+      pt(uF + 0.006, -0.22, 0.25), pt(uF + 0.006, 0.22, 0.25),
+      pt(uF + 0.006, 0.22, 0.37), pt(uF + 0.006, -0.22, 0.37),
+      fx, fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], TEX.ROAD_PAINT, [0.14, 0.42, 0.86, 1], 0.45, 0.15
+    );
+
+    // 7. Rear Fascia: Ruby LED Taillights, Chrome Trim, Blue License Plate & Lower Diffuser
+    const uR = -(hl * 0.99 + 0.012);
+    mb.quad(
+      pt(uR, hw * 0.62, 0.17), pt(uR, -hw * 0.62, 0.17),
+      pt(uR, -hw * 0.62, 0.32), pt(uR, hw * 0.62, 0.32),
+      -fx, -fy, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.GRILLE, [0.8, 0.8, 0.8, 1], 0.55, 0.25
+    );
+    for (const side of [-1, 1]) {
+      const a = Math.min(side * hw * 0.44, side * hw * 0.92);
+      const b = Math.max(side * hw * 0.44, side * hw * 0.92);
+      mb.quad(
+        pt(uR, b, 0.57), pt(uR, a, 0.57), pt(uR, a, 0.74), pt(uR, b, 0.74),
+        -fx, -fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.92, 0.14, 0.14, 1], 0.14, 0.2, 0.55
+      );
+    }
+    mb.quad(
+      pt(uR - 0.005, 0.24, 0.42), pt(uR - 0.005, -0.24, 0.42),
+      pt(uR - 0.005, -0.24, 0.55), pt(uR - 0.005, 0.24, 0.55),
+      -fx, -fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], TEX.ROAD_PAINT, [0.14, 0.42, 0.86, 1], 0.42, 0.18
+    );
+  }
+
+  /* Push smooth 8-sided realistic Traffic Cone with weighted rubber base & reflective collar */
+  function pushRealisticConeMesh(mb, decalMb, ob) {
+    const { x: cx, y: cy } = ob;
+    pushSoftShadow(decalMb, cx, cy, 0.52, 0.52, 0, 0.42);
+    mb.box(cx, cy, 0.0, 0.055, 0.44, 0.44, 0, TEX.ASPHALT, [0.22, 0.24, 0.27, 1], 0.85, 0.05, 0);
+    const segs = 8;
+    const bands = [
+      { rb: 0.21, rt: 0.145, zb: 0.055, zt: 0.30, col: [0.98, 0.44, 0.08, 1], emis: 0.06 },
+      { rb: 0.145, rt: 0.095, zb: 0.30, zt: 0.50, col: [0.98, 0.99, 1.0, 1], emis: 0.22 },
+      { rb: 0.095, rt: 0.042, zb: 0.50, zt: 0.74, col: [0.98, 0.44, 0.08, 1], emis: 0.06 },
+    ];
+    for (const bd of bands) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const p0 = [cx + c0 * bd.rb, cy + s0 * bd.rb, bd.zb];
+        const p1 = [cx + c1 * bd.rb, cy + s1 * bd.rb, bd.zb];
+        const p2 = [cx + c1 * bd.rt, cy + s1 * bd.rt, bd.zt];
+        const p3 = [cx + c0 * bd.rt, cy + s0 * bd.rt, bd.zt];
+        mb.quadAutoNorm(p0, p1, p2, p3, [0, 1], [0.25, 1], [0.25, 0], [0, 0], TEX.ROAD_PAINT, bd.col, 0.45, 0.08, bd.emis, [(c0 + c1) * 0.5, (s0 + s1) * 0.5, 0.28]);
+      }
+    }
+  }
+
+  /* Push textured parking bay lines + optional target bay translucent fill & painted 'P' */
+  function pushParkingBayGL(mb, bay, isTarget) {
+    const { x: cx, y: cy, length: L, width: BW, angle } = bay;
+    const fx = Math.cos(angle), fy = Math.sin(angle);
+    const px = -fy, py = fx;
+    const hl = L * 0.5, hw = BW * 0.5;
+    const lineW = 0.13;
+    const z = isTarget ? 0.011 : 0.009;
+
+    function lp(u, v, zz = z) {
+      return [cx + fx * u + px * v, cy + fy * u + py * v, zz];
+    }
+
+    if (isTarget) {
+      const al = state.alignment;
+      const fillCol = al.inside && al.angleOk
+        ? [0.18, 0.82, 0.42, 0.34]
+        : (al.wrongDirection ? [0.92, 0.25, 0.25, 0.28] : [0.95, 0.72, 0.14, 0.17]);
+      mb.quad(lp(hl, -hw, 0.008), lp(hl, hw, 0.008), lp(-hl, hw, 0.008), lp(-hl, -hw, 0.008), 0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, fillCol, 0.95, 0.0);
+    }
+
+    const stripeCol = isTarget
+      ? (state.alignment.inside && state.alignment.angleOk ? [0.35, 0.94, 0.55, 0.95] : [0.98, 0.80, 0.16, 0.96])
+      : [0.90, 0.92, 0.95, 0.84];
+
+    function stripe(u0, v0, u1, v1) {
+      const du = Math.abs(u1 - u0), dv = Math.abs(v1 - v0);
+      mb.quad(lp(u1, v0), lp(u1, v1), lp(u0, v1), lp(u0, v0), 0, 0, 1, [0, 0], [dv * 1.2, 0], [dv * 1.2, du * 0.6], [0, du * 0.6], TEX.ROAD_PAINT, stripeCol, 0.62, 0.05);
+    }
+    stripe(-hl, -hw - lineW * 0.5, hl, -hw + lineW * 0.5);
+    stripe(-hl, hw - lineW * 0.5, hl, hw + lineW * 0.5);
+    stripe(-hl - lineW * 0.5, -hw, -hl + lineW * 0.5, hw);
+    if (isTarget || bay.bayType === 'parallel') {
+      stripe(hl - lineW * 0.5, -hw, hl + lineW * 0.5, hw);
+    }
+
+    if (isTarget) {
+      const pCol = state.alignment.inside && state.alignment.angleOk ? [0.55, 0.97, 0.70, 0.88] : [0.99, 0.90, 0.42, 0.88];
+      function bar(u0, v0, u1, v1) {
+        mb.quad(lp(u1, v0, z + 0.001), lp(u1, v1, z + 0.001), lp(u0, v1, z + 0.001), lp(u0, v0, z + 0.001), 0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], TEX.ROAD_PAINT, pCol, 0.62, 0.05);
+      }
+      bar(-0.75, -0.45, 0.75, -0.25);
+      bar(0.55, -0.25, 0.75, 0.35);
+      bar(0.05, 0.18, 0.75, 0.38);
+      bar(0.02, -0.25, 0.22, 0.35);
+    }
+  }
+
+  /* Rebuild static WebGL 2 scene buffers once per level! */
+  function rebuildStaticGLScene() {
+    if (!gl3D.supported || !state.level) return;
+    const gl = gl3D.gl;
+    const lvl = state.level;
+    const isGarage = lvl.env === 'garage';
+
+    const opaque = createMeshBuilder();
+    const decals = createMeshBuilder();
+
+    // 1. Large Ground Plane (Tiled Asphalt or Glossy Garage Epoxy!)
+    const gPad = isGarage ? 2 : 34;
+    const x0 = -gPad, x1 = lvl.arenaW + gPad, y0 = -gPad, y1 = lvl.arenaH + gPad;
+    const tileM = isGarage ? 3.2 : 3.6;
+    const groundLayer = isGarage ? TEX.EPOXY : TEX.ASPHALT;
+    const groundTint = isGarage ? [0.95, 1.0, 1.0, 1] : [0.96, 0.97, 0.98, 1];
+    const groundRough = isGarage ? 0.24 : 0.76;
+    const groundMetal = isGarage ? 0.14 : 0.04;
+    opaque.quad(
+      [x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0],
+      0, 0, 1,
+      [x0 / tileM, y0 / tileM], [x1 / tileM, y0 / tileM], [x1 / tileM, y1 / tileM], [x0 / tileM, y1 / tileM],
+      groundLayer, groundTint, groundRough, groundMetal
+    );
+
+    // 2. Road lane dashed thermoplastic markings
+    if (lvl.roadLines) {
+      for (const rl of lvl.roadLines) {
+        for (let dx = 0.8; dx < lvl.arenaW - 1; dx += 3.2) {
+          decals.quad(
+            [dx, rl.y - 0.075, 0.008], [dx + 1.85, rl.y - 0.075, 0.008],
+            [dx + 1.85, rl.y + 0.075, 0.008], [dx, rl.y + 0.075, 0.008],
+            0, 0, 1, [0, 0], [1, 0], [1, 0.25], [0, 0.25],
+            TEX.ROAD_PAINT, [0.98, 0.82, 0.18, 0.88], 0.62, 0.04
+          );
+        }
+      }
+    }
+
+    // 3. Decorative neighbor parking bays
+    if (lvl.decoBays) {
+      for (const db of lvl.decoBays) {
+        pushParkingBayGL(decals, db, false);
+      }
+    }
+
+    // 4. Environment Scenery (Garage ceiling + beams + fluorescent fixtures OR Outdoor buildings + lush trees + street lamps!)
+    if (isGarage) {
+      // Concrete ceiling slab
+      opaque.quad(
+        [0, 0, 3.22], [lvl.arenaW, 0, 3.22], [lvl.arenaW, lvl.arenaH, 3.22], [0, lvl.arenaH, 3.22],
+        0, 0, -1, [0, 0], [lvl.arenaW / 3.5, 0], [lvl.arenaW / 3.5, lvl.arenaH / 3.5], [0, lvl.arenaH / 3.5],
+        TEX.CONCRETE, [0.52, 0.56, 0.62, 1], 0.88, 0.02
+      );
+      // Structural ceiling concrete transverse beams
+      for (let bx = 2.0; bx < lvl.arenaW; bx += 5.5) {
+        opaque.box(bx, lvl.arenaH * 0.5, 2.86, 3.22, 0.45, lvl.arenaH, 0, TEX.CONCRETE, [0.62, 0.66, 0.72, 1], 0.88, 0.02, 2.4, null, null, 0, true);
+      }
+      // Perimeter concrete garage end walls with green safety dado stripe
+      opaque.box(0, lvl.arenaH * 0.5, 0, 3.22, lvl.arenaH, 0.35, Math.PI / 2, TEX.GARAGE_WALL, [0.95, 0.97, 1.0, 1], 0.76, 0.04, 3.2);
+      opaque.box(lvl.arenaW, lvl.arenaH * 0.5, 0, 3.22, lvl.arenaH, 0.35, Math.PI / 2, TEX.GARAGE_WALL, [0.95, 0.97, 1.0, 1], 0.76, 0.04, 3.2);
+      // Glowing green EXIT sign on far end wall
+      opaque.box(lvl.arenaW - 0.24, lvl.arenaH * 0.5, 2.34, 2.82, 1.85, 0.08, Math.PI / 2, TEX.ROAD_PAINT, [0.14, 0.86, 0.38, 1], 0.25, 0.05, 0, null, null, 1.15);
+      // Overhead fluorescent tube housings + glowing emissive light strips
+      const stripRows = [lvl.arenaH * 0.5];
+      if (lvl.arenaH > 13.5) stripRows.push(3.2, lvl.arenaH - 3.2);
+      for (const ry of stripRows) {
+        for (let lx = 3.0; lx < lvl.arenaW - 1.5; lx += 5.5) {
+          opaque.box(lx, ry, 3.10, 3.19, 2.25, 0.24, 0, TEX.CONCRETE, [0.42, 0.46, 0.52, 1], 0.6, 0.2, 0, null, null, 0, true);
+          opaque.quad(
+            [lx - 1.1, ry - 0.11, 3.095], [lx + 1.1, ry - 0.11, 3.095],
+            [lx + 1.1, ry + 0.11, 3.095], [lx - 1.1, ry + 0.11, 3.095],
+            0, 0, -1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.95, 0.99, 1.0, 1], 0.1, 0.0, 1.65
+          );
+        }
+      }
+    } else {
+      // Realistic textured perimeter buildings with architectural windows & rooftops
+      const buildings = [
+        { x: lvl.arenaW + 16.5, y: 2.0,  l: 7.5, w: 9.0,  h: 9.2, c: [0.92, 0.91, 0.88, 1] },
+        { x: lvl.arenaW + 19.5, y: 13.5, l: 8.5, w: 10.5, h: 7.4, c: [0.85, 0.88, 0.92, 1] },
+        { x: -16.5, y: 2.8,  l: 7.5, w: 9.5,  h: 8.6, c: [0.90, 0.89, 0.86, 1] },
+        { x: -18.5, y: 13.5, l: 8.0, w: 9.0,  h: 6.8, c: [0.84, 0.87, 0.91, 1] },
+        { x: 5.5,   y: -15.0, l: 11.0, w: 6.5, h: 8.2, c: [0.93, 0.92, 0.90, 1] },
+        { x: 18.5,  y: -16.2, l: 10.5, w: 6.5, h: 10.4, c: [0.86, 0.89, 0.93, 1] },
+        { x: 12.0,  y: lvl.arenaH + 15.5, l: 14.0, w: 6.5, h: 8.0, c: [0.89, 0.90, 0.92, 1] },
+      ];
+      for (const b of buildings) {
+        opaque.box(b.x, b.y, 0, b.h, b.l, b.w, 0, TEX.BUILDING, b.c, 0.45, 0.25, 4.6, TEX.CONCRETE, [0.68, 0.70, 0.74, 1]);
+        // Rooftop parapet trim
+        opaque.box(b.x, b.y, b.h, b.h + 0.35, b.l + 0.16, b.w + 0.16, 0, TEX.CONCRETE, [0.76, 0.78, 0.82, 1], 0.85, 0.02, 3.0);
+      }
+
+      // Manicured textured shrubbery hedges along lot edges
+      const hedges = [
+        [lvl.arenaW + 1.4, 3.5], [lvl.arenaW + 1.4, 11.5],
+        [-1.4, 3.5], [-1.4, 11.5],
+        [4.5, -1.6], [19.5, -1.6],
+      ];
+      for (const [hx, hy] of hedges) {
+        const isHoriz = hy < 0;
+        const hL = isHoriz ? 4.8 : 1.05, hW = isHoriz ? 1.05 : 4.8;
+        pushSoftShadow(decals, hx, hy, hL + 0.25, hW + 0.25, 0, 0.36);
+        // Stone planter box + lush multi-tier leafy hedge
+        opaque.box(hx, hy, 0, 0.26, hL + 0.18, hW + 0.18, 0, TEX.CURB, [0.95, 0.95, 0.95, 1], 0.85, 0.02, 1.4);
+        opaque.box(hx, hy, 0.25, 0.96, hL, hW, 0, TEX.FOLIAGE, [1.0, 1.0, 1.0, 1], 0.92, 0.0, 1.5);
+        opaque.box(hx, hy, 0.96, 1.12, hL * 0.88, hW * 0.88, 0, TEX.FOLIAGE, [1.06, 1.08, 1.02, 1], 0.92, 0.0, 1.4);
+      }
+
+      // Realistic roadside trees (tapered trunk + sculpted 8-sided multi-tier natural foliage canopy!)
+      function pushRoundedCanopy(cx, cy, z0, z1, rBot, rMid, rTop, col) {
+        const segs = 8;
+        const zMid = z0 + (z1 - z0) * 0.48;
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2;
+          const a1 = ((i + 1) / segs) * Math.PI * 2;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+          const nx = (c0 + c1) * 0.5, ny = (s0 + s1) * 0.5;
+          // Lower tapered half
+          opaque.quadAutoNorm(
+            [cx + c0 * rBot, cy + s0 * rBot, z0], [cx + c1 * rBot, cy + s1 * rBot, z0],
+            [cx + c1 * rMid, cy + s1 * rMid, zMid], [cx + c0 * rMid, cy + s0 * rMid, zMid],
+            [0, 1], [0.6, 1], [0.6, 0.5], [0, 0.5], TEX.FOLIAGE, [col[0] * 0.88, col[1] * 0.88, col[2] * 0.88, 1], 0.92, 0.0, 0, [nx, ny, -0.25]
+          );
+          // Upper dome half
+          opaque.quadAutoNorm(
+            [cx + c0 * rMid, cy + s0 * rMid, zMid], [cx + c1 * rMid, cy + s1 * rMid, zMid],
+            [cx + c1 * rTop, cy + s1 * rTop, z1], [cx + c0 * rTop, cy + s0 * rTop, z1],
+            [0, 0.5], [0.6, 0.5], [0.6, 0], [0, 0], TEX.FOLIAGE, col, 0.90, 0.0, 0, [nx, ny, 0.55]
+          );
+        }
+      }
+      const trees = [
+        [lvl.arenaW + 3.2, 7.5], [-3.2, 7.5],
+        [12.0, -2.6], [2.5, lvl.arenaH + 2.2], [21.5, lvl.arenaH + 2.2],
+      ];
+      for (const [tx, ty] of trees) {
+        pushSoftShadow(decals, tx, ty, 2.7, 2.7, 0, 0.34);
+        opaque.box(tx, ty, 0, 1.95, 0.30, 0.30, 0, TEX.CONCRETE, [0.44, 0.33, 0.24, 1], 0.92, 0.0, 0.9);
+        pushRoundedCanopy(tx, ty, 1.65, 3.45, 0.85, 1.55, 0.65, [0.96, 1.0, 0.94, 1]);
+        pushRoundedCanopy(tx + 0.35, ty - 0.22, 2.65, 4.25, 0.60, 1.15, 0.25, [1.06, 1.12, 1.02, 1]);
+      }
+
+      // Detailed metallic street lamp poles with glowing fixture heads
+      const lamps = [
+        [lvl.arenaW + 0.55, 0.8], [lvl.arenaW + 0.55, lvl.arenaH - 0.8],
+        [0.5, -0.65], [12.0, -0.65],
+      ];
+      for (const [lx, ly] of lamps) {
+        opaque.box(lx, ly, 0, 0.42, 0.34, 0.34, 0, TEX.CONCRETE, [0.78, 0.80, 0.84, 1], 0.85, 0.05, 0.8);
+        opaque.box(lx, ly, 0.42, 4.65, 0.14, 0.14, 0, TEX.CAR_PAINT, [0.36, 0.41, 0.47, 1], 0.35, 0.65, 0);
+        opaque.box(lx, ly, 4.55, 4.70, 0.85, 0.26, ly < 0 ? Math.PI / 2 : 0, TEX.CAR_PAINT, [0.42, 0.47, 0.54, 1], 0.35, 0.65, 0);
+        opaque.quad(
+          [lx - 0.22, ly - 0.10, 4.54], [lx + 0.22, ly - 0.10, 4.54],
+          [lx + 0.22, ly + 0.10, 4.54], [lx - 0.22, ly + 0.10, 4.54],
+          0, 0, -1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [1.0, 0.97, 0.86, 1], 0.1, 0.0, 1.4
+        );
+      }
+    }
+
+    // 5. Level Obstacles (Realistic cars, hazard pillars, textured walls/curbs, 8-sided cones, rubber stoppers)
+    for (let i = 0; i < lvl.obstacles.length; i++) {
+      const ob = lvl.obstacles[i];
+      if (ob.type === 'car') {
+        pushRealisticCarMesh(opaque, decals, ob);
+      } else if (ob.type === 'cone') {
+        pushRealisticConeMesh(opaque, decals, ob);
+      } else if (ob.type === 'pillar') {
+        pushSoftShadow(decals, ob.x, ob.y, ob.length + 0.18, ob.width + 0.18, 0, 0.46);
+        // Diagonal hazard yellow-black rubberized safety guard (0..1.18m) + concrete column above
+        opaque.box(ob.x, ob.y, 0.0, 1.18, ob.length + 0.02, ob.width + 0.02, 0, TEX.HAZARD, [1, 1, 1, 1], 0.52, 0.08, 0.85);
+        opaque.box(ob.x, ob.y, 1.18, ob.height || 3.22, ob.length, ob.width, 0, TEX.CONCRETE, [0.92, 0.94, 0.96, 1], 0.86, 0.02, 1.4);
+      } else if (ob.type === 'stopper') {
+        pushSoftShadow(decals, ob.x, ob.y, ob.length + 0.08, ob.width + 0.08, ob.angle || 0, 0.40);
+        opaque.box(ob.x, ob.y, 0.0, ob.height || 0.14, ob.length, ob.width, ob.angle || 0, TEX.STOPPER, [1, 1, 1, 1], 0.68, 0.06, 0);
+      } else if (ob.type === 'curb') {
+        pushSoftShadow(decals, ob.x, ob.y, ob.length + 0.08, ob.width + 0.18, ob.angle || 0, 0.34);
+        opaque.box(ob.x, ob.y, 0.0, ob.height || 0.28, ob.length, ob.width, ob.angle || 0, TEX.CURB, [1.0, 1.0, 1.0, 1], 0.82, 0.02, 1.6);
+      } else {
+        // Wall
+        const h = ob.height || 1.6;
+        const wTex = (isGarage && h >= 2.2) ? TEX.GARAGE_WALL : TEX.CONCRETE;
+        pushSoftShadow(decals, ob.x, ob.y, ob.length + 0.1, ob.width + 0.24, ob.angle || 0, 0.42);
+        opaque.box(ob.x, ob.y, 0.0, h, ob.length, ob.width, ob.angle || 0, wTex, [0.96, 0.97, 0.99, 1], 0.80, 0.03, Math.max(2.2, h));
+      }
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl3D.staticOpaqueBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(opaque.data), gl.STATIC_DRAW);
+    gl3D.staticOpaqueCount = opaque.data.length / GL_STRIDE_FLOATS;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl3D.staticDecalBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(decals.data), gl.STATIC_DRAW);
+    gl3D.staticDecalCount = decals.data.length / GL_STRIDE_FLOATS;
+
+    gl3D.sceneDirty = false;
+  }
+
+  /* Build dynamic per-camera geometry (own car realistic flank in mirrors, target bay glow, backup ribbons) */
+  function buildDynamicGLMeshes(opts) {
+    const dynOpaque = createMeshBuilder();
+    const dynDecals = createMeshBuilder();
+
+    // Live target bay (color shifts amber -> emerald green when aligned inside!)
+    pushParkingBayGL(dynDecals, state.level.target, true);
+
+    // Dynamic 3D curved backup camera guidance ribbons
+    if (opts.backupGuides) {
+      const { rx, ry, theta, steer } = state.car;
+      const maxSteps = 22, stepLen = 0.16, ribW = 0.045;
+      let sx = rx, sy = ry, st = theta;
+      const lPts = [], rPts = [];
+      for (let i = 0; i <= maxSteps; i++) {
+        const fx = Math.cos(st), fy = Math.sin(st), px = -fy, py = fx;
+        lPts.push({ x: sx + fx * CAR.REAR_U - px * CAR.HALF_W, y: sy + fy * CAR.REAR_U - py * CAR.HALF_W, px, py });
+        rPts.push({ x: sx + fx * CAR.REAR_U + px * CAR.HALF_W, y: sy + fy * CAR.REAR_U + py * CAR.HALF_W, px, py });
+        const dTheta = (-stepLen / CAR.WHEELBASE) * Math.tan(steer);
+        const mid = st + dTheta * 0.5;
+        sx -= stepLen * Math.cos(mid);
+        sy -= stepLen * Math.sin(mid);
+        st += dTheta;
+      }
+      function ribbon(a, b, w, col) {
+        const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / l) * w, ny = (dx / l) * w;
+        dynDecals.quad(
+          [a.x - nx, a.y - ny, 0.028], [a.x + nx, a.y + ny, 0.028],
+          [b.x + nx, b.y + ny, 0.028], [b.x - nx, b.y - ny, 0.028],
+          0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, col, 0.2, 0.0, 0.95
+        );
+      }
+      for (let i = 0; i < maxSteps; i++) {
+        const dist = i * stepLen;
+        const col = dist < 0.72 ? [0.96, 0.24, 0.24, 0.92] : (dist < 1.65 ? [0.98, 0.68, 0.12, 0.90] : [0.20, 0.86, 0.44, 0.88]);
+        ribbon(lPts[i], lPts[i + 1], ribW, col);
+        ribbon(rPts[i], rPts[i + 1], ribW, col);
+        if (i === 4 || i === 10 || i === 18) {
+          ribbon(lPts[i], rPts[i], ribW * 0.7, col);
+        }
+      }
+    }
+
+    // Own car realistic sculpted flank + wheel/alloy rim + chrome handles in Left/Right Side Mirrors!
+    if (opts.ownBodySide) {
+      const side = opts.ownBodySide;
+      const { rx, ry, theta } = state.car;
+      const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
+      function cp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
+      const vBody = side * CAR.HALF_W;
+      const vIn = side * (CAR.HALF_W - 0.13);
+      const bluePaint = [0.14, 0.36, 0.84, 1];
+      const chrome = [0.88, 0.91, 0.95, 1];
+
+      // Real 3D rear tire & round alloy rim (crystal clear when mirrors tilted down!)
+      pushWheel3D(dynOpaque, rx + px * (vBody - side * 0.08), ry + py * (vBody - side * 0.08), 0.32, 0.32, 0.22, theta);
+
+      // Sculpted lower rocker + metallic blue door/quarter panel
+      dynOpaque.quad(
+        cp(1.65, vBody, 0.16), cp(-0.92, vBody, 0.20), cp(-0.92, vBody, 0.30), cp(1.65, vBody, 0.28),
+        px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, [0.12, 0.15, 0.20, 1], 0.55, 0.15
+      );
+      dynOpaque.quad(
+        cp(1.65, vBody, 0.28), cp(-0.92, vBody, 0.30), cp(-0.92, vBody, 0.91), cp(1.65, vBody, 0.93),
+        px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.16, 0.62
+      );
+      // Glossy upper shoulder slope
+      dynOpaque.quadAutoNorm(
+        cp(1.65, vBody, 0.93), cp(-0.92, vBody, 0.91), cp(-0.92, vIn, 1.03), cp(1.55, vIn, 1.06),
+        [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.15, 0.66, 0, [px * side * 0.55, py * side * 0.55, 0.84]
+      );
+      // Chrome window beltline + front & rear door handles (key real-life parking reference cues!)
+      dynOpaque.quad(
+        cp(1.58, vBody + side * 0.008, 0.90), cp(-0.62, vBody + side * 0.008, 0.89),
+        cp(-0.62, vBody + side * 0.008, 0.93), cp(1.58, vBody + side * 0.008, 0.94),
+        px * side, py * side, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, chrome, 0.10, 0.95
+      );
+      for (const [uA, uB] of [[0.76, 0.50], [1.48, 1.24]]) {
+        dynOpaque.quad(
+          cp(uA, vBody + side * 0.025, 0.77), cp(uB, vBody + side * 0.025, 0.77),
+          cp(uB, vBody + side * 0.025, 0.83), cp(uA, vBody + side * 0.025, 0.83),
+          px * side, py * side, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, chrome, 0.12, 0.92
+        );
+      }
+      // Ruby wrap-around taillight edge (glows brightly when braking!)
+      const brk = state.car.braking;
+      dynOpaque.quad(
+        cp(-0.72, vBody + side * 0.012, 0.62), cp(-0.92, vBody + side * 0.012, 0.62),
+        cp(-0.92, vBody + side * 0.012, 0.79), cp(-0.72, vBody + side * 0.012, 0.79),
+        px * side, py * side, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1,
+        brk ? [1.0, 0.2, 0.2, 1] : [0.78, 0.12, 0.12, 1], 0.12, 0.2, brk ? 1.4 : 0.4
+      );
+    }
+
+    return { opaque: dynOpaque.data, decals: dynDecals.data };
+  }
+
+  function renderWebGL3DScene(targetCtx, x0, y0, W, H, cam, opts = {}) {
+    if (!initWebGL2()) return false;
+    if (gl3D.sceneDirty) rebuildStaticGLScene();
+
+    const gl = gl3D.gl;
+    const glC = gl3D.canvas;
+    if (glC.width < W || glC.height < H) {
+      glC.width = Math.max(glC.width, W);
+      glC.height = Math.max(glC.height, H);
+    }
+
+    const lvl = state.level;
+    const isGarage = lvl.env === 'garage' ? 1.0 : 0.0;
+    const focal = opts.focalOverride || ((W * 0.5) / Math.tan(cam.fovRad * 0.5));
+    const scaleX = focal / (W * 0.5);
+    const scaleY = focal / (H * 0.5);
+    const mirrorSign = cam.mirrorX ? -1.0 : 1.0;
+
+    gl.viewport(0, 0, W, H);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, W, H);
+    gl.disable(gl.CULL_FACE);
+    // CRITICAL: depthMask MUST be true before gl.clear(DEPTH_BUFFER_BIT) or clear is a no-op!
+    gl.depthMask(true);
+    gl.clearDepth(1.0);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+
+    // Pass 0: Procedural Sky Dome / Garage Ceiling Backdrop
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.disable(gl.BLEND);
+    gl.useProgram(gl3D.skyProg);
+    gl.uniform3f(gl3D.uSky.camFwd, cam.cfx, cam.cfy, 0);
+    gl.uniform3f(gl3D.uSky.camRight, cam.crx, cam.cry, 0);
+    gl.uniform1f(gl3D.uSky.cosP, cam.cosP);
+    gl.uniform1f(gl3D.uSky.sinP, cam.sinP);
+    gl.uniform1f(gl3D.uSky.invScaleX, 1.0 / scaleX);
+    gl.uniform1f(gl3D.uSky.invScaleY, 1.0 / scaleY);
+    gl.uniform1f(gl3D.uSky.mirrorSign, mirrorSign);
+    gl.uniform1f(gl3D.uSky.isGarage, isGarage);
+    gl.uniform1f(gl3D.uSky.time, performance.now() * 0.001);
+    gl.uniform3f(gl3D.uSky.sunDir, SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
+    gl.bindVertexArray(gl3D.skyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // Prepare Mesh Shader Uniforms
+    gl.useProgram(gl3D.meshProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl3D.texArray);
+    gl.uniform1i(gl3D.uMesh.texArray, 0);
+    gl.uniform3f(gl3D.uMesh.camPos, cam.x, cam.y, cam.z);
+    gl.uniform3f(gl3D.uMesh.camFwd, cam.cfx, cam.cfy, 0);
+    gl.uniform3f(gl3D.uMesh.camRight, cam.crx, cam.cry, 0);
+    gl.uniform1f(gl3D.uMesh.cosP, cam.cosP);
+    gl.uniform1f(gl3D.uMesh.sinP, cam.sinP);
+    gl.uniform1f(gl3D.uMesh.scaleX, scaleX);
+    gl.uniform1f(gl3D.uMesh.scaleY, scaleY);
+    gl.uniform1f(gl3D.uMesh.mirrorSign, mirrorSign);
+    gl.uniform3f(gl3D.uMesh.sunDir, SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
+    gl.uniform1f(gl3D.uMesh.isGarage, isGarage);
+    gl.uniform2f(gl3D.uMesh.arenaSize, lvl.arenaW, lvl.arenaH);
+
+    // Upload dynamic buffers once for this camera
+    const dyn = buildDynamicGLMeshes(opts);
+    const totalDynFloats = dyn.opaque.length + dyn.decals.length;
+    if (totalDynFloats > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl3D.dynBuf);
+      if (totalDynFloats > gl3D.dynCapacityFloats) {
+        gl3D.dynCapacityFloats = Math.max(totalDynFloats, 8192);
+        gl.bufferData(gl.ARRAY_BUFFER, gl3D.dynCapacityFloats * 4, gl.DYNAMIC_DRAW);
+      }
+      if (dyn.opaque.length > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(dyn.opaque));
+      if (dyn.decals.length > 0) gl.bufferSubData(gl.ARRAY_BUFFER, dyn.opaque.length * 4, new Float32Array(dyn.decals));
+    }
+
+    // Pass 1: Opaque Static + Dynamic World (true hardware Z-buffer!)
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+
+    if (gl3D.staticOpaqueCount > 0) {
+      gl.bindVertexArray(gl3D.staticOpaqueVao);
+      gl.drawArrays(gl.TRIANGLES, 0, gl3D.staticOpaqueCount);
+    }
+    const dynOpaqueCount = dyn.opaque.length / GL_STRIDE_FLOATS;
+    if (dynOpaqueCount > 0) {
+      gl.bindVertexArray(gl3D.dynVao);
+      gl.drawArrays(gl.TRIANGLES, 0, dynOpaqueCount);
+    }
+
+    // Pass 2: Alpha-Blended Soft Contact Shadows, Road Markings & Backup Guide Ribbons
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-1.0, -1.0);
+
+    if (gl3D.staticDecalCount > 0) {
+      gl.bindVertexArray(gl3D.staticDecalVao);
+      gl.drawArrays(gl.TRIANGLES, 0, gl3D.staticDecalCount);
+    }
+    const dynDecalCount = dyn.decals.length / GL_STRIDE_FLOATS;
+    if (dynDecalCount > 0) {
+      gl.bindVertexArray(gl3D.dynVao);
+      gl.drawArrays(gl.TRIANGLES, dynOpaqueCount, dynDecalCount);
+    }
+
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindVertexArray(null);
+
+    // Blit WebGL viewport cleanly onto target 2D canvas (WebGL origin is bottom-left -> source Y = glC.height - H)
+    targetCtx.save();
+    targetCtx.translate(x0, y0);
+    targetCtx.drawImage(glC, 0, glC.height - H, W, H, 0, 0, W, H);
+
+    // Optional crisp 2D mirror framing & glass reflection sheen overlays
+    if (opts.rearWindowFrame) {
+      targetCtx.fillStyle = 'rgba(8, 12, 18, 0.78)';
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, 0); targetCtx.lineTo(W * 0.085, 0); targetCtx.lineTo(W * 0.035, H); targetCtx.lineTo(0, H);
+      targetCtx.closePath(); targetCtx.fill();
+      targetCtx.beginPath();
+      targetCtx.moveTo(W, 0); targetCtx.lineTo(W * 0.915, 0); targetCtx.lineTo(W * 0.965, H); targetCtx.lineTo(W, H);
+      targetCtx.closePath(); targetCtx.fill();
+      // Subtle rear-window defroster lines in center mirror
+      targetCtx.strokeStyle = 'rgba(210, 130, 80, 0.12)';
+      targetCtx.lineWidth = Math.max(1, H * 0.009);
+      for (let ry = 0.22; ry <= 0.78; ry += 0.14) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(W * 0.07, H * ry);
+        targetCtx.lineTo(W * 0.93, H * ry);
+        targetCtx.stroke();
+      }
+      targetCtx.fillStyle = '#0c121b';
+      targetCtx.fillRect(0, H * 0.87, W, H * 0.13);
+      if (state.car.braking) {
+        targetCtx.fillStyle = 'rgba(239, 68, 68, 0.92)';
+        targetCtx.fillRect(W * 0.44, H * 0.88, W * 0.12, H * 0.045);
+      }
+    }
+    if (opts.mirrorGlass) {
+      const sheen = targetCtx.createLinearGradient(0, 0, W, H);
+      sheen.addColorStop(0, 'rgba(220,238,255,0.08)');
+      sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+      sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
+      targetCtx.fillStyle = sheen;
+      targetCtx.fillRect(0, 0, W, H);
+    }
+    targetCtx.restore();
+    return true;
+  }
+
+  /* =========================================================================
+   * 8. TRUE 3D PERSPECTIVE SOFTWARE RENDERER (Automatic 2D Fallback)
    * ========================================================================= */
   const SUN_DIR = (() => {
     const x = 0.42, y = -0.34, z = 0.84;
@@ -5509,6 +7341,7 @@
   /* Core 3D Scene Renderer into any viewport rect (x0, y0, W, H) */
   function render3DScene(ctx, x0, y0, W, H, cam, opts = {}) {
     if (W < 4 || H < 4) return;
+    if (renderWebGL3DScene(ctx, x0, y0, W, H, cam, opts)) return;
     ctx.save();
     ctx.translate(x0, y0);
 
@@ -5887,7 +7720,8 @@
       visiblePolys.push({ p, xL, xR, tlX, tlY, trX, trY, brX, brY, blX, blY });
     }
 
-    // 2. Front Hood + Resting Wiper Blades (anchored cleanly inside front windshield perspective!)
+    // 2. Sculpted Metallic Car Hood + Cowl + Jointed Wiper Blades (anchored cleanly inside front windshield!)
+    const pats = get2DPatterns(ctx);
     const frontPoly = visiblePolys.find(v => v.p.id === 'front');
     if (frontPoly) {
       const { xL: fL, xR: fR, tlX, tlY, trX, trY, brX, brY, blX, blY } = frontPoly;
@@ -5899,55 +7733,89 @@
       ctx.closePath();
       ctx.clip();
 
-      const hoodGrad = ctx.createLinearGradient(0, H * 0.69, 0, H * 0.84);
-      hoodGrad.addColorStop(0, '#2563eb');
-      hoodGrad.addColorStop(0.58, '#1d4ed8');
-      hoodGrad.addColorStop(1, '#1e3a8a');
+      // Glossy metallic clearcoat blue hood with sky sheen reflection
+      const isGarage = state.level.env === 'garage';
+      const hoodGrad = ctx.createLinearGradient(0, H * 0.69, 0, H * 0.85);
+      hoodGrad.addColorStop(0, isGarage ? '#3b64b8' : '#6096f8');
+      hoodGrad.addColorStop(0.18, '#2458d4');
+      hoodGrad.addColorStop(0.58, '#1a42ad');
+      hoodGrad.addColorStop(1, '#122b72');
       ctx.fillStyle = hoodGrad;
       ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.05, H * 0.83);
-      ctx.quadraticCurveTo(fL + fW * 0.25, H * 0.715, fMid, H * 0.705);
-      ctx.quadraticCurveTo(fR - fW * 0.25, H * 0.715, fR - fW * 0.05, H * 0.83);
+      ctx.moveTo(fL + fW * 0.04, H * 0.835);
+      ctx.quadraticCurveTo(fL + fW * 0.25, H * 0.712, fMid, H * 0.702);
+      ctx.quadraticCurveTo(fR - fW * 0.25, H * 0.712, fR - fW * 0.04, H * 0.835);
       ctx.lineTo(fR, H);
       ctx.lineTo(fL, H);
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(147, 197, 253, 0.42)';
+      // Subtle glossy sky reflection ribbon across hood curvature
+      const sheenG = ctx.createLinearGradient(fL, H * 0.70, fR, H * 0.79);
+      sheenG.addColorStop(0.1, 'rgba(255,255,255,0)');
+      sheenG.addColorStop(0.35, isGarage ? 'rgba(200,230,255,0.14)' : 'rgba(225,242,255,0.28)');
+      sheenG.addColorStop(0.52, 'rgba(255,255,255,0.04)');
+      sheenG.addColorStop(0.75, isGarage ? 'rgba(180,220,255,0.10)' : 'rgba(215,235,255,0.20)');
+      sheenG.addColorStop(0.95, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sheenG;
+      ctx.fill();
+
+      // Sculpted twin hood power-dome creases
+      ctx.strokeStyle = 'rgba(191, 219, 254, 0.48)';
       ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
       ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.22, H * 0.815); ctx.lineTo(fL + fW * 0.32, H * 0.722);
-      ctx.moveTo(fR - fW * 0.22, H * 0.815); ctx.lineTo(fR - fW * 0.32, H * 0.722);
+      ctx.moveTo(fL + fW * 0.21, H * 0.818); ctx.lineTo(fL + fW * 0.315, H * 0.720);
+      ctx.moveTo(fR - fW * 0.21, H * 0.818); ctx.lineTo(fR - fW * 0.315, H * 0.720);
       ctx.stroke();
 
-      ctx.strokeStyle = '#090d14';
+      // Dark cowl plastic louver strip at base of windshield
+      ctx.fillStyle = '#0a0e14';
+      ctx.fillRect(fL, H * 0.785, fW, H * 0.04);
+
+      // Detailed resting twin wiper arms & rubber blades
+      ctx.strokeStyle = '#070a10';
       ctx.lineCap = 'round';
-      ctx.lineWidth = Math.max(2.5, 3.2 * dpr);
+      ctx.lineWidth = Math.max(3, 3.6 * dpr);
       ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.14, H * 0.785);
-      ctx.quadraticCurveTo(fL + fW * 0.34, H * 0.762, fMid + fW * 0.02, H * 0.778);
-      ctx.moveTo(fMid + fW * 0.06, H * 0.784);
-      ctx.quadraticCurveTo(fR - fW * 0.26, H * 0.768, fR - fW * 0.12, H * 0.782);
+      ctx.moveTo(fL + fW * 0.13, H * 0.788);
+      ctx.quadraticCurveTo(fL + fW * 0.34, H * 0.761, fMid + fW * 0.03, H * 0.778);
+      ctx.moveTo(fMid + fW * 0.06, H * 0.785);
+      ctx.quadraticCurveTo(fR - fW * 0.26, H * 0.767, fR - fW * 0.11, H * 0.783);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = Math.max(1, 1.1 * dpr);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 3. Subtle side-glass tint inside non-front windows
+    // 3. Subtle side-glass tint & rear-window copper defroster heater lines
     for (const v of visiblePolys) {
       if (v.p.id === 'front') continue;
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(v.tlX, v.tlY); ctx.lineTo(v.trX, v.trY); ctx.lineTo(v.brX, v.brY); ctx.lineTo(v.blX, v.blY);
       ctx.closePath();
+      ctx.clip();
       const tint = ctx.createLinearGradient(v.xL, v.tlY, v.xR, v.brY);
-      tint.addColorStop(0, 'rgba(148, 197, 255, 0.07)');
-      tint.addColorStop(1, 'rgba(15, 23, 42, 0.14)');
+      tint.addColorStop(0, 'rgba(148, 197, 255, 0.05)');
+      tint.addColorStop(1, 'rgba(15, 23, 42, 0.12)');
       ctx.fillStyle = tint;
-      ctx.fill();
+      ctx.fillRect(v.xL, Math.min(v.tlY, v.trY), v.xR - v.xL, Math.max(v.blY, v.brY) - Math.min(v.tlY, v.trY));
+      if (v.p.id === 'rear') {
+        ctx.strokeStyle = 'rgba(205, 128, 72, 0.22)';
+        ctx.lineWidth = Math.max(1, 1.1 * dpr);
+        for (let t = 0.20; t <= 0.86; t += 0.11) {
+          const ly = v.tlY + (v.blY - v.tlY) * t;
+          ctx.beginPath();
+          ctx.moveTo(v.xL, ly);
+          ctx.lineTo(v.xR, ly);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
 
-    // 4. SOLID OPAQUE CABIN INTERIOR MASK (Outer screen MINUS glass window cutouts using evenodd!)
+    // 4. SOLID OPAQUE TEXTURED CABIN INTERIOR MASK (Woven headliner & pillar fabric + lighting!)
     ctx.save();
     ctx.beginPath();
     ctx.rect(-10, -10, W + 20, H + 20);
@@ -5958,36 +7826,38 @@
       ctx.lineTo(v.blX, v.blY);
       ctx.closePath();
     }
+    ctx.fillStyle = pats.fabric || '#0e141f';
+    ctx.fill('evenodd');
     const cabinGrad = ctx.createLinearGradient(0, 0, 0, H);
-    cabinGrad.addColorStop(0, '#161e2e');
-    cabinGrad.addColorStop(0.14, '#0c121d');
-    cabinGrad.addColorStop(0.76, '#0a0f18');
-    cabinGrad.addColorStop(1, '#06090f');
+    cabinGrad.addColorStop(0, 'rgba(26, 34, 48, 0.58)');
+    cabinGrad.addColorStop(0.15, 'rgba(12, 18, 28, 0.45)');
+    cabinGrad.addColorStop(0.75, 'rgba(8, 13, 21, 0.65)');
+    cabinGrad.addColorStop(1, 'rgba(4, 7, 12, 0.88)');
     ctx.fillStyle = cabinGrad;
     ctx.fill('evenodd');
     ctx.restore();
 
-    // 5. Crisp window rubber gaskets, door sill trim & unobtrusive window labels
+    // 5. Realistic black ceramic frit glass border, weatherstripping gaskets & window labels
     for (const v of visiblePolys) {
       ctx.save();
-      ctx.strokeStyle = '#05070c';
-      ctx.lineWidth = Math.max(3.5, 4.2 * dpr);
+      ctx.strokeStyle = '#04060a';
+      ctx.lineWidth = Math.max(4.5, 5.4 * dpr);
       ctx.beginPath();
       ctx.moveTo(v.tlX, v.tlY); ctx.lineTo(v.trX, v.trY); ctx.lineTo(v.brX, v.brY); ctx.lineTo(v.blX, v.blY);
       ctx.closePath();
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
       ctx.lineWidth = Math.max(1, 1.2 * dpr);
       ctx.stroke();
 
       if (v.p.id !== 'front') {
-        // Metallic door-sill strip below side/rear glass
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
-        ctx.lineWidth = Math.max(2, 2.2 * dpr);
+        // Soft-touch leather door-sill ledge & satin chrome window trim
+        ctx.strokeStyle = 'rgba(186, 198, 212, 0.34)';
+        ctx.lineWidth = Math.max(2, 2.3 * dpr);
         ctx.beginPath();
-        ctx.moveTo(v.blX, v.blY + 2 * dpr);
-        ctx.lineTo(v.brX, v.brY + 2 * dpr);
+        ctx.moveTo(v.blX, v.blY + 2.5 * dpr);
+        ctx.lineTo(v.brX, v.brY + 2.5 * dpr);
         ctx.stroke();
 
         // Compact window label neatly tucked near lower sill (visible part of pane)
@@ -5995,7 +7865,7 @@
         if (visR - visL > 68 * dpr) {
           const lx = (visL + visR) * 0.5 - 32 * dpr;
           const ly = Math.min(v.blY, v.brY) - 24 * dpr;
-          ctx.fillStyle = 'rgba(7, 10, 16, 0.65)';
+          ctx.fillStyle = 'rgba(7, 10, 16, 0.68)';
           ctx.beginPath();
           ctx.roundRect(lx, ly, 64 * dpr, 18 * dpr, 5 * dpr);
           ctx.fill();
@@ -6009,17 +7879,13 @@
       ctx.restore();
     }
 
-    // 6. Sculpted Dashboard Binnacle & Folded Sun Visors (when front windshield is in view)
+    // 6. Textured Leather-Grain Dashboard Binnacle, Stitching, Defrost Vents & Sun Visors
     if (frontPoly) {
       const { xL: fL, xR: fR } = frontPoly;
       const fW = fR - fL;
       const fMid = (fL + fR) * 0.5;
 
-      const dashGrad = ctx.createLinearGradient(0, H * 0.77, 0, H);
-      dashGrad.addColorStop(0, '#182234');
-      dashGrad.addColorStop(0.28, '#0f1624');
-      dashGrad.addColorStop(1, '#070a10');
-      ctx.fillStyle = dashGrad;
+      ctx.save();
       ctx.beginPath();
       ctx.moveTo(fL - fW * 0.08, H);
       ctx.lineTo(fL - fW * 0.05, H * 0.802);
@@ -6027,46 +7893,67 @@
       ctx.quadraticCurveTo(fL + fW * 0.72, H * 0.792, fR + fW * 0.05, H * 0.802);
       ctx.lineTo(fR + fW * 0.08, H);
       ctx.closePath();
+      ctx.fillStyle = pats.leather || '#141c2a';
+      ctx.fill();
+      const dashGrad = ctx.createLinearGradient(0, H * 0.76, 0, H);
+      dashGrad.addColorStop(0, 'rgba(38, 50, 70, 0.45)');
+      dashGrad.addColorStop(0.26, 'rgba(13, 19, 30, 0.52)');
+      dashGrad.addColorStop(1, 'rgba(5, 8, 14, 0.88)');
+      ctx.fillStyle = dashGrad;
       ctx.fill();
 
+      // Subtle top-of-dash defrost air vent grille + leather contrast stitching
+      ctx.fillStyle = 'rgba(4, 7, 12, 0.65)';
+      ctx.beginPath();
+      ctx.roundRect(fMid - fW * 0.16, H * 0.806, fW * 0.32, H * 0.014, 3 * dpr);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.30)';
+      ctx.lineWidth = Math.max(1.2, 1.4 * dpr);
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.beginPath();
+      ctx.moveTo(fL + fW * 0.02, H * 0.834);
+      ctx.quadraticCurveTo(fMid, H * 0.818, fR - fW * 0.02, H * 0.834);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Fabric-wrapped sun visors on ceiling above front windshield
+      ctx.save();
+      ctx.fillStyle = pats.fabric || '#1b2436';
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
+      ctx.lineWidth = Math.max(1, 1.1 * dpr);
       ctx.beginPath();
-      ctx.moveTo(fL, H * 0.835);
-      ctx.quadraticCurveTo(fMid, H * 0.82, fR, H * 0.835);
-      ctx.stroke();
-
-      // Sun visors on ceiling above front windshield
-      ctx.fillStyle = '#1b2436';
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(fL + fW * 0.07, H * 0.022, fW * 0.30, H * 0.052, 4 * dpr);
-      ctx.roundRect(fR - fW * 0.37, H * 0.022, fW * 0.30, H * 0.052, 4 * dpr);
+      ctx.roundRect(fL + fW * 0.07, H * 0.020, fW * 0.30, H * 0.052, 4 * dpr);
+      ctx.roundRect(fR - fW * 0.37, H * 0.020, fW * 0.30, H * 0.052, 4 * dpr);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(28, 38, 54, 0.45)';
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
     }
 
-    // 7. Rear Headrests & High-Mount Stop Lamp (when rear window is in view)
+    // 7. Leather Rear Headrests & High-Mount LED Stop Lamp (when rear window is in view)
     const rearPoly = visiblePolys.find(v => v.p.id === 'rear');
     if (rearPoly) {
       const { xL: rL, xR: rR } = rearPoly;
       const rW = rR - rL;
       const rMid = (rL + rR) * 0.5;
-      ctx.fillStyle = '#111827';
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.save();
+      ctx.fillStyle = pats.leather || '#111827';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
       ctx.lineWidth = 1.2 * dpr;
       ctx.beginPath();
       ctx.roundRect(rL + rW * 0.10, H * 0.60, rW * 0.22, H * 0.18, 12 * dpr);
       ctx.roundRect(rR - rW * 0.32, H * 0.60, rW * 0.22, H * 0.18, 12 * dpr);
       ctx.fill();
       ctx.stroke();
-
-      ctx.fillStyle = state.car.braking ? '#ef4444' : '#450a0a';
-      ctx.fillRect(rMid - rW * 0.11, H * 0.648, rW * 0.22, H * 0.022);
+      ctx.fillStyle = state.car.braking ? '#ff3b3b' : '#450a0a';
+      ctx.fillRect(rMid - rW * 0.11, H * 0.648, rW * 0.22, H * 0.024);
+      ctx.restore();
     }
 
-    // 8. Subtle A/B/C pillar fabric bevel lines
+    // 8. Soft 3D cylindrical fabric highlight bevel along A/B/C pillars
     const pillarAngles = [-41.5, 41.5, -102.5, 102.5, -149, 149];
     for (const pa of pillarAngles) {
       const dp = wrap180(pa - headYaw);
@@ -6074,8 +7961,8 @@
       const isA = Math.abs(pa) < 50;
       const xBot = projX(pa);
       const xTop = projX(pa + (isA ? (pa < 0 ? 2.6 : -2.6) : 0));
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-      ctx.lineWidth = Math.max(2, 2.4 * dpr);
+      ctx.strokeStyle = 'rgba(186, 200, 218, 0.17)';
+      ctx.lineWidth = Math.max(2.5, 3.2 * dpr);
       ctx.beginPath();
       ctx.moveTo(xTop, H * 0.085);
       ctx.lineTo(xBot, H * 0.78);
@@ -6165,10 +8052,14 @@
     ctx.translate(cx, cy);
     ctx.rotate(angle);
 
-    // Drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    // Realistic layered contact AO shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
     ctx.beginPath();
-    ctx.roundRect(-length * 0.5 + 0.08, -width * 0.5 + 0.1, length, width, 0.34);
+    ctx.roundRect(-length * 0.5 - 0.10, -width * 0.5 - 0.08, length + 0.28, width + 0.26, 0.42);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.roundRect(-length * 0.5 + 0.06, -width * 0.5 + 0.08, length + 0.02, width + 0.02, 0.34);
     ctx.fill();
 
     // 4 wheels (front wheels visibly turn for player car!)
@@ -6215,17 +8106,38 @@
     ctx.roundRect(mirrorX - 0.09,  width * 0.5 - 0.02, 0.18, 0.16, 0.04);
     ctx.fill();
 
-    // Windshield & Rear Window
-    ctx.fillStyle = '#0f172a';
+    // Windshield & Rear Window with glossy sky sheen reflection
+    const glassGrad = ctx.createLinearGradient(-length * 0.32, -width * 0.39, length * 0.26, width * 0.39);
+    glassGrad.addColorStop(0, '#0b121e');
+    glassGrad.addColorStop(0.42, '#243a54');
+    glassGrad.addColorStop(0.55, '#111b2a');
+    glassGrad.addColorStop(1, '#1e3046');
+    ctx.fillStyle = glassGrad;
     ctx.beginPath();
     ctx.roundRect(-length * 0.32, -width * 0.39, length * 0.58, width * 0.78, 0.22);
     ctx.fill();
 
-    // Roof panel
-    ctx.fillStyle = shadeHex(color, 1.05);
+    // Metallic sculpted roof panel + panoramic sunroof + hood crease highlights
+    const roofGrad = ctx.createLinearGradient(0, -width * 0.34, 0, width * 0.34);
+    roofGrad.addColorStop(0, shadeHex(color, 1.16));
+    roofGrad.addColorStop(0.45, shadeHex(color, 1.04));
+    roofGrad.addColorStop(1, shadeHex(color, 0.88));
+    ctx.fillStyle = roofGrad;
     ctx.beginPath();
     ctx.roundRect(-length * 0.19, -width * 0.34, length * 0.31, width * 0.68, 0.14);
     ctx.fill();
+    ctx.fillStyle = 'rgba(15, 23, 38, 0.62)';
+    ctx.beginPath();
+    ctx.roundRect(-length * 0.11, -width * 0.24, length * 0.19, width * 0.48, 0.08);
+    ctx.fill();
+
+    // Subtle specular hood highlight creases
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 0.035;
+    ctx.beginPath();
+    ctx.moveTo(length * 0.27, -width * 0.26); ctx.lineTo(length * 0.45, -width * 0.20);
+    ctx.moveTo(length * 0.27,  width * 0.26); ctx.lineTo(length * 0.45,  width * 0.20);
+    ctx.stroke();
 
     // Headlights
     ctx.fillStyle = isPlayer ? '#fef9c3' : '#fef3c7';
@@ -6504,12 +8416,31 @@
     ctx.translate(offX, offY);
     ctx.scale(scale, scale);
 
-    // Asphalt arena background
-    ctx.fillStyle = isGarage ? '#202836' : '#334155';
+    // Textured Asphalt or Glossy Garage Epoxy arena background!
+    const pats = get2DPatterns(ctx);
+    const groundPat = isGarage ? pats.epoxy : pats.asphalt;
+    if (groundPat && groundPat.setTransform) {
+      const m = new DOMMatrix().scale(3.4 / TEXTURE_CACHE.size, 3.4 / TEXTURE_CACHE.size);
+      groundPat.setTransform(m);
+      ctx.fillStyle = groundPat;
+    } else {
+      ctx.fillStyle = isGarage ? '#243036' : '#333b44';
+    }
     ctx.fillRect(0, 0, lvl.arenaW, lvl.arenaH);
 
+    // Soft overhead fluorescent light reflections in Garage top-down view
+    if (isGarage) {
+      for (let lx = 3.0; lx < lvl.arenaW - 1.5; lx += 5.5) {
+        const lg = ctx.createRadialGradient(lx, lvl.arenaH * 0.5, 0.4, lx, lvl.arenaH * 0.5, 4.2);
+        lg.addColorStop(0, 'rgba(186, 230, 253, 0.14)');
+        lg.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(lx - 4.2, lvl.arenaH * 0.5 - 4.2, 8.4, 8.4);
+      }
+    }
+
     // Subtle meter grid (brighter in editor mode!)
-    ctx.strokeStyle = state.editorActive ? 'rgba(148, 163, 184, 0.18)' : 'rgba(148, 163, 184, 0.07)';
+    ctx.strokeStyle = state.editorActive ? 'rgba(203, 213, 225, 0.22)' : 'rgba(203, 213, 225, 0.05)';
     ctx.lineWidth = 1 / scale;
     ctx.beginPath();
     const step = state.editorActive ? 1 : 2;
@@ -6562,18 +8493,32 @@
       } else if (ob.type === 'pillar') {
         ctx.save();
         ctx.translate(ob.x, ob.y);
-        ctx.fillStyle = '#eab308';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.fillRect(-ob.length * 0.5 + 0.08, -ob.width * 0.5 + 0.08, ob.length, ob.width);
+        if (pats.hazard && pats.hazard.setTransform) {
+          pats.hazard.setTransform(new DOMMatrix().scale(0.8 / TEXTURE_CACHE.size, 0.8 / TEXTURE_CACHE.size));
+          ctx.fillStyle = pats.hazard;
+        } else {
+          ctx.fillStyle = '#eab308';
+        }
         ctx.fillRect(-ob.length * 0.5, -ob.width * 0.5, ob.length, ob.width);
         ctx.strokeStyle = '#18181b';
-        ctx.lineWidth = 0.1;
-        ctx.strokeRect(-ob.length * 0.5 + 0.05, -ob.width * 0.5 + 0.05, ob.length - 0.1, ob.width - 0.1);
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(-ob.length * 0.28, -ob.width * 0.28, ob.length * 0.56, ob.width * 0.56);
+        ctx.lineWidth = 0.08;
+        ctx.strokeRect(-ob.length * 0.5 + 0.04, -ob.width * 0.5 + 0.04, ob.length - 0.08, ob.width - 0.08);
+        if (pats.concrete && pats.concrete.setTransform) {
+          pats.concrete.setTransform(new DOMMatrix().scale(1.6 / TEXTURE_CACHE.size, 1.6 / TEXTURE_CACHE.size));
+          ctx.fillStyle = pats.concrete;
+        } else {
+          ctx.fillStyle = '#64748b';
+        }
+        ctx.fillRect(-ob.length * 0.32, -ob.width * 0.32, ob.length * 0.64, ob.width * 0.64);
         ctx.restore();
       } else if (ob.type === 'stopper') {
         ctx.save();
         ctx.translate(ob.x, ob.y);
         ctx.rotate(ob.angle || 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.34)';
+        ctx.fillRect(-ob.length * 0.5 + 0.04, -ob.width * 0.5 + 0.04, ob.length, ob.width);
         ctx.fillStyle = '#18181b';
         ctx.fillRect(-ob.length * 0.5, -ob.width * 0.5, ob.length, ob.width);
         ctx.fillStyle = '#facc15';
@@ -6581,13 +8526,21 @@
         ctx.fillRect(-ob.length * 0.5,  ob.width * 0.12, ob.length, ob.width * 0.2);
         ctx.restore();
       } else {
-        // Wall or curb
+        // Textured Granite Curb or Poured Concrete Wall
         ctx.save();
         ctx.translate(ob.x, ob.y);
         ctx.rotate(ob.angle || 0);
-        ctx.fillStyle = ob.type === 'curb' ? '#64748b' : '#475569';
+        ctx.fillStyle = 'rgba(0,0,0,0.30)';
+        ctx.fillRect(-ob.length * 0.5 + 0.07, -ob.width * 0.5 + 0.07, ob.length, ob.width);
+        const wPat = ob.type === 'curb' ? pats.curb : pats.concrete;
+        if (wPat && wPat.setTransform) {
+          wPat.setTransform(new DOMMatrix().scale(1.8 / TEXTURE_CACHE.size, 1.8 / TEXTURE_CACHE.size));
+          ctx.fillStyle = wPat;
+        } else {
+          ctx.fillStyle = ob.type === 'curb' ? '#7c848e' : '#58626e';
+        }
         ctx.strokeStyle = ob.type === 'curb' ? '#cbd5e1' : '#94a3b8';
-        ctx.lineWidth = 0.07;
+        ctx.lineWidth = 0.06;
         ctx.fillRect(-ob.length * 0.5, -ob.width * 0.5, ob.length, ob.width);
         ctx.strokeRect(-ob.length * 0.5, -ob.width * 0.5, ob.length, ob.width);
         ctx.restore();
@@ -8115,6 +10068,11 @@
   let lastTs = 0;
 
   function frame(ts) {
+    if (document.hidden) {
+      lastTs = 0;
+      requestAnimationFrame(frame);
+      return;
+    }
     if (!lastTs) lastTs = ts;
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
@@ -8133,6 +10091,10 @@
 
     requestAnimationFrame(frame);
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) lastTs = 0;
+  });
 
   // Boot into Level 1 in default 1st-person view (+ mobile default landscape detection)!
   updateMobileLayout();
