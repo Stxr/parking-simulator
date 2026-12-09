@@ -355,6 +355,87 @@
       color: #fff;
     }
 
+    /* Branded Supercar Garage Select (appearance: base-select on fine pointer with native fallback) */
+    .garage-select-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .brand-select {
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fef08a;
+      background: linear-gradient(180deg, #1b2436 0%, #111827 100%);
+      border: 1px solid rgb(245 158 11 / 0.5);
+      border-radius: 8px;
+      padding: 4px 10px;
+      min-width: 152px;
+      max-width: 176px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .brand-select:hover {
+      border-color: var(--brand-amber);
+      background: #1e293b;
+    }
+    .brand-select option {
+      background: #0f172a;
+      color: #f1f5f9;
+      padding: 7px 10px;
+      font-weight: 600;
+    }
+    @media (pointer: fine) {
+      @supports (appearance: base-select) {
+        .brand-select,
+        .brand-select::picker(select) {
+          appearance: base-select;
+        }
+        .brand-select {
+          display: inline-flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+        }
+        .brand-select::picker(select) {
+          background: #0f172a;
+          color: #f1f5f9;
+          border: 1px solid rgb(245 158 11 / 0.55);
+          border-radius: 10px;
+          padding: 4px;
+          margin-top: 4px;
+          box-shadow: 0 14px 36px rgb(0 0 0 / 0.72);
+        }
+        .brand-select::picker-icon {
+          color: #fbbf24;
+          font-size: 0.72rem;
+        }
+        .brand-select option {
+          border-radius: 7px;
+          padding: 7px 10px;
+          cursor: pointer;
+        }
+        .brand-select option:hover {
+          background: rgb(245 158 11 / 0.18);
+          color: #fef3c7;
+        }
+        .brand-select option::checkmark {
+          color: #fbbf24;
+        }
+      }
+    }
+
     /* ============ Main Workspace Layout ============ */
     .workspace {
       position: relative;
@@ -982,12 +1063,12 @@
     .pedal-btn {
       appearance: none;
       border: 1px solid var(--border-strong);
-      border-radius: 9px;
-      background: linear-gradient(180deg, #1f2a3d 0%, #131b29 100%);
+      border-radius: 10px;
+      background: linear-gradient(180deg, #212d42 0%, #111826 100%);
       color: var(--text-primary);
-      padding: 8px 11px;
-      min-width: 56px;
-      height: 60px;
+      padding: 8px 14px;
+      min-width: 72px;
+      height: 62px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -995,14 +1076,25 @@
       gap: 2px;
       cursor: pointer;
       touch-action: none;
-      font-weight: 700;
-      font-size: 0.78rem;
-      transition: transform 0.08s, background 0.1s, border-color 0.1s;
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 0.03em;
+      transition: transform 0.08s, background 0.1s, border-color 0.1s, box-shadow 0.1s;
+    }
+
+    .pedal-btn.brk {
+      min-width: 78px;
+      border-color: rgb(239 68 68 / 0.45);
+    }
+
+    .pedal-btn.gas {
+      min-width: 74px;
+      border-color: rgb(34 197 94 / 0.48);
     }
 
     .pedal-btn kbd {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.65rem;
+      font-size: 0.64rem;
       color: var(--text-secondary);
       background: rgb(0 0 0 / 0.35);
       padding: 1px 5px;
@@ -1010,12 +1102,19 @@
     }
 
     .pedal-btn.pressed, .pedal-btn:active {
-      transform: translateY(2px) scale(0.97);
+      transform: translateY(2px) scale(0.96);
     }
 
-    .pedal-btn.fwd.pressed { background: rgb(22 163 74 / 0.35); border-color: var(--brand-emerald); }
-    .pedal-btn.rev.pressed { background: rgb(220 38 38 / 0.35); border-color: var(--brand-red); }
-    .pedal-btn.brk.pressed { background: rgb(245 158 11 / 0.35); border-color: var(--brand-amber); }
+    .pedal-btn.gas.pressed {
+      background: rgb(22 163 74 / 0.38);
+      border-color: var(--brand-emerald);
+      box-shadow: 0 0 16px rgb(34 197 94 / 0.35);
+    }
+    .pedal-btn.brk.pressed {
+      background: rgb(220 38 38 / 0.38);
+      border-color: var(--brand-red);
+      box-shadow: 0 0 16px rgb(239 68 68 / 0.38);
+    }
 
     /* ============ Top-Down Third-Person Pane ============ */
     .topdown-pane {
@@ -1611,16 +1710,16 @@
       font-weight: 700;
     }
 
-    /* Toast anchored inside app-shell so it automatically follows landscape rotation */
+    /* Toast anchored at top-center inside app-shell so it never obscures mirrors, backup cam, or P/R/D pedals */
     .toast {
       position: absolute;
-      bottom: max(18px, var(--safe-bottom));
+      top: max(10px, var(--safe-top));
       left: 50%;
-      transform: translateX(-50%) translateY(20px);
+      transform: translateX(-50%) translateY(-14px);
       background: rgb(15 23 42 / 0.94);
       border: 1px solid var(--brand-cyan);
       color: #f8fafc;
-      padding: 8px 16px;
+      padding: 7px 16px;
       border-radius: 10px;
       font-size: 0.82rem;
       font-weight: 600;
@@ -2163,24 +2262,23 @@
     body.mobile-ui.mobile-landscape .pedal-block {
       grid-column: 3;
       grid-row: 2;
-      gap: 6px;
+      gap: 8px;
       pointer-events: auto;
     }
 
     body.mobile-ui.mobile-landscape .pedal-btn {
-      min-width: 52px;
-      height: 68px;
-      padding: 6px 8px;
-      font-size: 0.78rem;
-      border-radius: 11px;
-      background: linear-gradient(180deg, rgb(31 42 61 / 0.84) 0%, rgb(15 23 36 / 0.88) 100%);
+      min-width: 70px;
+      height: 70px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgb(31 42 61 / 0.86) 0%, rgb(15 23 36 / 0.9) 100%);
       backdrop-filter: blur(5px);
       box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
     }
 
-    body.mobile-ui.mobile-landscape .pedal-btn.fwd { border-color: rgb(34 197 94 / 0.5); }
-    body.mobile-ui.mobile-landscape .pedal-btn.rev { border-color: rgb(239 68 68 / 0.5); }
-    body.mobile-ui.mobile-landscape .pedal-btn.brk { border-color: rgb(245 158 11 / 0.5); }
+    body.mobile-ui.mobile-landscape .pedal-btn.gas { border-color: rgb(34 197 94 / 0.58); min-width: 72px; }
+    body.mobile-ui.mobile-landscape .pedal-btn.brk { border-color: rgb(239 68 68 / 0.58); min-width: 76px; }
 
     /* Mobile Landscape Split & Top-Down & Editor refinements */
     body.mobile-ui.mobile-landscape .workspace {
@@ -2432,9 +2530,9 @@
     }
     body.mobile-ui.mobile-portrait .pedal-btn {
       height: 62px;
-      min-width: 54px;
-      padding: 6px 8px;
-      font-size: 0.78rem;
+      min-width: 70px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
     }
     body.mobile-ui .app-shell.mode-editor-active .dashboard {
       display: none;
@@ -2510,6 +2608,17 @@
       </nav>
 
       <div class="toolbar-right">
+        <div class="garage-select-wrap">
+          <label for="playerCarSelect" class="sr-only">选择驾驶座驾</label>
+          <select class="brand-select" id="playerCarSelect" name="playerCar" title="切换驾驶的豪车/超跑">
+            <button><selectedcontent></selectedcontent></button>
+            <option value="porsche" selected>🏎️ 保时捷 911 GT3</option>
+            <option value="ferrari">🐎 法拉利 F8 Tributo</option>
+            <option value="lambo">🐂 兰博基尼 Huracán</option>
+            <option value="rolls">👑 劳斯莱斯 幻影</option>
+          </select>
+        </div>
+
         <div class="seg-group" role="group" aria-label="视角模式" id="viewModeGroup">
           <button type="button" class="seg-btn active" data-view="cockpit" title="纯车内第一视角 + 三块后视镜 (1)">车内第一视角</button>
           <button type="button" class="seg-btn" data-view="split" title="第一视角驾驶舱 + 俯视第三视角联动 (2)">双视角</button>
@@ -2732,8 +2841,19 @@
               <input type="range" id="edWidthRange" min="0.4" max="4.5" step="0.05" value="2.7">
             </div>
 
+            <div class="ed-field" id="edModelRow" style="display:none">
+              <span>豪车车型</span>
+              <div style="display:flex;gap:4px;flex-wrap:wrap" id="edModelButtons">
+                <button type="button" class="mini-btn" data-model="porsche">保时捷 911</button>
+                <button type="button" class="mini-btn" data-model="ferrari">法拉利 F8</button>
+                <button type="button" class="mini-btn" data-model="lambo">兰博基尼</button>
+                <button type="button" class="mini-btn" data-model="rolls">劳斯莱斯</button>
+                <button type="button" class="mini-btn" data-model="amg">AMG GT</button>
+              </div>
+            </div>
+
             <div class="ed-field" id="edColorRow" style="display:none">
-              <span>障碍车颜色</span>
+              <span>障碍车漆色</span>
               <div class="color-swatches" id="edColorSwatches"></div>
             </div>
 
@@ -2773,15 +2893,15 @@
       <div class="steer-block">
         <div class="wheel-pad" id="wheelPad" title="旋转或左右拖动打方向盘，或按 A/D、←/→" aria-label="虚拟方向盘">
           <svg class="wheel-svg" id="wheelSvg" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="42" fill="none" stroke="#1e293b" stroke-width="11"/>
-            <circle cx="50" cy="50" r="42" fill="none" stroke="#334155" stroke-width="8"/>
-            <!-- Top 12-o'clock red centering marker -->
-            <path d="M 46 8 L 54 8 L 53 16 L 47 16 Z" fill="#ef4444"/>
-            <!-- Spokes -->
-            <path d="M 14 50 L 38 50 M 62 50 L 86 50 M 50 62 L 50 86" stroke="#475569" stroke-width="7" stroke-linecap="round"/>
-            <!-- Hub -->
-            <circle cx="50" cy="50" r="14" fill="#0f172a" stroke="#64748b" stroke-width="2.5"/>
-            <circle cx="50" cy="50" r="5" fill="#38bdf8"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#141a24" stroke-width="11"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#2c3544" stroke-width="7.5"/>
+            <!-- Top 12-o'clock race centering stripe -->
+            <path id="wheelTopStripe" d="M 46 8 L 54 8 L 53 16 L 47 16 Z" fill="#facc15"/>
+            <!-- Sport spokes -->
+            <path d="M 14 50 L 37 50 M 63 50 L 86 50 M 50 63 L 50 86" stroke="#475569" stroke-width="6.5" stroke-linecap="round"/>
+            <!-- Hub & Luxury Brand Crest -->
+            <circle cx="50" cy="50" r="15" fill="#0d131d" stroke="#94a3b8" stroke-width="2"/>
+            <path id="wheelCrest" d="M 45 43 L 55 43 L 55 51 Q 50 58 45 51 Z" fill="#f59e0b" stroke="#fde047" stroke-width="1.2"/>
           </svg>
         </div>
         <div class="steer-meta">
@@ -2806,7 +2926,7 @@
             <button type="button" class="gear-btn active" data-gear="R" title="倒车档">R</button>
             <button type="button" class="gear-btn" data-gear="D" title="前进档">D</button>
           </div>
-          <span class="gear-hint-text" style="font-size:0.66rem;color:var(--text-muted)">W前进 / S倒车自动切换</span>
+          <span class="gear-hint-text" style="font-size:0.66rem;color:var(--text-muted)">先挂 D/R 档再踩油门 · Shift 切档</span>
         </div>
 
         <div class="speed-card">
@@ -2841,11 +2961,10 @@
         </div>
       </div>
 
-      <!-- Touch / Mouse Pedals (Left-to-Right: Reverse / Brake / Forward) -->
+      <!-- Realistic Two-Pedal Footwell (Left: Brake / Right: Accelerator Gas) -->
       <div class="pedal-block">
-        <button type="button" class="pedal-btn rev" id="pedalRev">倒车<kbd>S / ↓</kbd></button>
-        <button type="button" class="pedal-btn brk" id="pedalBrk">刹车<kbd>Space</kbd></button>
-        <button type="button" class="pedal-btn fwd" id="pedalFwd">前进<kbd>W / ↑</kbd></button>
+        <button type="button" class="pedal-btn brk" id="pedalBrk">刹车<kbd>S / Space</kbd></button>
+        <button type="button" class="pedal-btn gas" id="pedalGas">油门<kbd>W / ↑</kbd></button>
       </div>
     </div>
 
@@ -2903,6 +3022,16 @@
           <section class="drawer-section">
             <h2 class="drawer-sec-title">选择关卡</h2>
             <div class="drawer-level-grid" id="drawerLevelList"></div>
+          </section>
+
+          <section class="drawer-section">
+            <h2 class="drawer-sec-title">选择座驾（超跑/豪车）</h2>
+            <div class="drawer-toggle-grid" id="drawerCarGroup">
+              <button type="button" class="drawer-chip active" data-car="porsche">🏎️ 保时捷 911</button>
+              <button type="button" class="drawer-chip" data-car="ferrari">🐎 法拉利 F8</button>
+              <button type="button" class="drawer-chip" data-car="lambo">🐂 兰博基尼</button>
+              <button type="button" class="drawer-chip" data-car="rolls">👑 劳斯莱斯</button>
+            </div>
           </section>
 
           <section class="drawer-section">
@@ -2964,11 +3093,11 @@
     </div>
     <div class="dlg-body">
       <div class="kbd-list">
-        <kbd>W / ↑</kbd><span>前进加速（自动挂 D 档）</span>
-        <kbd>S / ↓</kbd><span>刹车减速，停稳后自动挂 R 档倒车</span>
+        <kbd>W / ↑</kbd><span>踩油门加速（按当前 D 前进 / R 倒车档位行驶）</span>
+        <kbd>S / ↓ / Space</kbd><span>踩刹车减速与停稳</span>
+        <kbd>Shift / X / P</kbd><span>一键切换 D ↔ R 档 / 挂入 P 驻车档</span>
         <kbd>A / D 或 ← / →</kbd><span>左 / 右转动方向盘（最大 1.5 圈满舵）</span>
         <kbd>C</kbd><span>一键方向盘回正</span>
-        <kbd>Space</kbd><span>脚刹 / 手刹快速停稳</span>
         <kbd>1 / 2 / 3 或 V</kbd><span>切换「车内第一视角（默认）/ 双视角 / 俯视第三视角」</span>
         <kbd>Q / E / B / F 或拖拽</kbd><span>车内转头看「左车窗 / 右车窗 / 回头看后窗 / 回正」，也可直接左右拖拽画面环视</span>
         <kbd>M</kbd><span>外后视镜「标准 / 倒车下翻」切换（看清后轮与车位线）</span>
@@ -2976,7 +3105,7 @@
         <kbd>T</kbd><span>一键启动 / 取消「🤖 自动泊车」(查看最优策略演示)</span>
         <kbd>R</kbd><span>重置当前关卡</span>
         <kbd>回放中 Space / Esc</kbd><span>播放/暂停回放 · 退出回放模式</span>
-        <kbd>手机端横屏触控</kbd><span>默认横屏第一视角：左手旋转/拖动方向盘或点左满/回正/右满，右手同时控倒车/刹车/前进与 P/R/D，左上角 ☰ 打开菜单</span>
+        <kbd>手机端横屏触控</kbd><span>默认横屏第一视角：左手旋转/拖动方向盘，右手控 P/R/D 档位与「刹车 / 油门」双踏板，左上角 ☰ 可切换保时捷/法拉利/兰博基尼/劳斯莱斯座驾</span>
       </div>
       <div class="ed-hint-box">
         <strong>真实倒车后视镜口诀：</strong><br>
@@ -3033,29 +3162,85 @@
     COAST_DECEL: 2.6,
   };
 
+  const PLAYER_CARS = {
+    porsche: {
+      id: 'porsche',
+      name: '保时捷 911 GT3',
+      short: '保时捷 911',
+      color: '#0270b8',      // Deep Porsche Shark Blue
+      accent: '#facc15',     // PCCB Yellow calipers & stripe
+      crestFill: '#eab308',
+      crestStroke: '#fef08a',
+      caliper: '#facc15',
+    },
+    ferrari: {
+      id: 'ferrari',
+      name: '法拉利 F8 Tributo',
+      short: '法拉利 F8',
+      color: '#c8121a',      // Rich Ferrari Rosso Corsa
+      accent: '#facc15',     // Scuderia Yellow shield
+      crestFill: '#facc15',
+      crestStroke: '#111827',
+      caliper: '#facc15',
+    },
+    lambo: {
+      id: 'lambo',
+      name: '兰博基尼 Huracán',
+      short: '兰博基尼',
+      color: '#1aa347',      // Vivid Lambo Verde Mantis
+      accent: '#f97316',
+      crestFill: '#18181b',
+      crestStroke: '#facc15',
+      caliper: '#4ade80',
+    },
+    rolls: {
+      id: 'rolls',
+      name: '劳斯莱斯 幻影',
+      short: '劳斯莱斯',
+      color: '#151d2b',      // Deep Obsidian Midnight + Satin Silver two-tone
+      accent: '#e2e8f0',
+      crestFill: '#e2e8f0',
+      crestStroke: '#ffffff',
+      caliper: '#94a3b8',
+    },
+  };
+
+  const SUPERCAR_MODELS = ['porsche', 'ferrari', 'lambo', 'rolls', 'amg'];
+
   const OBSTACLE_COLORS = [
-    '#94a3b8', // Silver
-    '#e2e8f0', // Pearl White
-    '#334155', // Graphite
-    '#1e3a8a', // Deep Navy
-    '#991b1b', // Burgundy
-    '#0f766e', // Teal
-    '#b45309', // Copper Amber
-    '#4c1d95', // Deep Plum
+    '#d91c24', // Ferrari Rosso Corsa
+    '#0284c7', // Porsche Shark Blue
+    '#facc15', // Giallo Modena / Racing Yellow
+    '#22c55e', // Lambo Verde Mantis
+    '#cbd5e1', // Porsche GT Silver
+    '#f1f5f9', // Bianco Avus Pearl White
+    '#1e2430', // Nero Daytona / Obsidian
+    '#f97316', // Arancio Borealis
+    '#7e22ce', // Viola Parsifae
+    '#1e3a8a', // Blu Tour de France
   ];
 
   const STORAGE_KEY_CUSTOM = 'cairn_parking_custom_v1';
   const STORAGE_KEY_STARS = 'cairn_parking_stars_v1';
+  const STORAGE_KEY_CAR = 'cairn_parking_player_car_v1';
+
+  function inferCarModel(ob) {
+    if (ob && ob.model && SUPERCAR_MODELS.includes(ob.model)) return ob.model;
+    const h = String((ob && ob.color) || '#94a3b8');
+    let sum = 0;
+    for (let i = 0; i < h.length; i++) sum += h.charCodeAt(i);
+    return SUPERCAR_MODELS[sum % SUPERCAR_MODELS.length];
+  }
 
   /* =========================================================================
-   * 2. FIVE HAND-CRAFTED LEVELS + DEFAULT CUSTOM TEMPLATE
+   * 2. FIVE HAND-CRAFTED LUXURY SUPERCAR LEVELS + DEFAULT CUSTOM TEMPLATE
    * ========================================================================= */
   function makeRectWall(x, y, length, width, angle, kind = 'wall', height = 1.6) {
     return { type: kind, x, y, length, width, angle, height };
   }
 
-  function makeObstacleCar(x, y, angle, color, length = 4.5, width = 1.82) {
-    return { type: 'car', x, y, length, width, angle, color };
+  function makeObstacleCar(x, y, angle, color, length = 4.5, width = 1.84, model = 'porsche') {
+    return { type: 'car', x, y, length, width, angle, color, model };
   }
 
   function makeCone(x, y) {
@@ -3073,12 +3258,12 @@
   const BUILTIN_LEVELS = [
     {
       id: 1,
-      name: '1. 标准右倒库',
+      name: '1. 超跑广场 · 标准右倒库',
       shortName: '第1关 倒车入库',
       env: 'outdoor',
       arenaW: 24,
       arenaH: 16,
-      hint: '挂 R 档向右打方向，观察右后视镜车身与库角距离，车身与库线平行时按 C 回正方向，直退入库停稳！',
+      hint: '左右紧停着保时捷 911 GT3 与法拉利 F8！确认挂在 R 档，向右打方向轻踩油门倒车，车身与库线平行时回正直退，踩刹车停稳挂 P 档！',
       player: { x: 16.0, y: 7.3, angle: 0 },
       target: { x: 12.0, y: 12.4, length: 5.4, width: 2.75, angle: -Math.PI / 2, bayType: 'reverse' },
       decoBays: [
@@ -3088,26 +3273,26 @@
         { x: 17.8, y: 12.4, length: 5.4, width: 2.75, angle: -Math.PI / 2 },
       ],
       obstacles: [
-        makeObstacleCar(6.2, 12.4, -Math.PI / 2, '#1e3a8a'),
-        makeObstacleCar(9.1, 12.4, -Math.PI / 2, '#94a3b8'),
-        makeObstacleCar(14.9, 12.4, -Math.PI / 2, '#991b1b'),
-        makeObstacleCar(17.8, 12.4, -Math.PI / 2, '#e2e8f0'),
+        makeObstacleCar(6.2, 12.4, -Math.PI / 2, '#1e2430', 4.65, 1.88, 'rolls'),
+        makeObstacleCar(9.1, 12.4, -Math.PI / 2, '#cbd5e1', 4.52, 1.85, 'porsche'),
+        makeObstacleCar(14.9, 12.4, -Math.PI / 2, '#d91c24', 4.55, 1.88, 'ferrari'),
+        makeObstacleCar(17.8, 12.4, -Math.PI / 2, '#22c55e', 4.52, 1.88, 'lambo'),
         makeStopper(12.0, 14.92, -Math.PI / 2),
         // Perimeter curbs
         makeRectWall(12, 15.65, 23.4, 0.5, 0, 'curb', 0.35),
         makeRectWall(12, 1.4, 23.4, 0.8, 0, 'curb', 0.3),
-        makeObstacleCar(7.5, 2.75, 0, '#334155'),
-        makeObstacleCar(16.5, 2.75, Math.PI, '#0f766e'),
+        makeObstacleCar(7.5, 2.75, 0, '#facc15', 4.52, 1.85, 'porsche'),
+        makeObstacleCar(16.5, 2.75, Math.PI, '#1e2430', 4.58, 1.86, 'amg'),
       ],
     },
     {
       id: 2,
-      name: '2. 经典侧方停车',
+      name: '2. 豪华街区 · 经典侧方停车',
       shortName: '第2关 侧方停车',
       env: 'outdoor',
       arenaW: 24,
       arenaH: 14,
-      hint: '前后均有障碍车！挂 R 档右打满切入车位，观察左后视镜看到后车全貌时回正，再左打满拉直车身。',
+      hint: '前后夹停保时捷 911 与法拉利 F8！R 档右打满踩油门切入车位，左后视镜看到后车全貌时回正，再左打满拉直，必要时切 D 档微调！',
       player: { x: 17.5, y: 7.35, angle: 0 },
       target: { x: 12.0, y: 10.05, length: 6.7, width: 2.38, angle: 0, bayType: 'parallel' },
       decoBays: [
@@ -3116,24 +3301,24 @@
       ],
       roadLines: [ { y: 5.6, dashed: true } ],
       obstacles: [
-        makeObstacleCar(18.05, 10.05, 0, '#e2e8f0'),
-        makeObstacleCar(5.95, 10.05, 0, '#1e3a8a'),
+        makeObstacleCar(18.05, 10.05, 0, '#f1f5f9', 4.52, 1.85, 'porsche'),
+        makeObstacleCar(5.95, 10.05, 0, '#d91c24', 4.55, 1.88, 'ferrari'),
         // Bottom sidewalk curb & Top sidewalk curb
         makeRectWall(12, 12.3, 24, 1.8, 0, 'curb', 0.28),
         makeRectWall(12, 1.5, 24, 1.8, 0, 'curb', 0.28),
-        // Opposite side parked car for visual depth
-        makeObstacleCar(10.5, 3.45, Math.PI, '#94a3b8'),
-        makeObstacleCar(18.5, 3.45, Math.PI, '#b45309'),
+        // Opposite side luxury cars
+        makeObstacleCar(10.5, 3.45, Math.PI, '#1e293b', 4.68, 1.88, 'rolls'),
+        makeObstacleCar(18.5, 3.45, Math.PI, '#f97316', 4.52, 1.88, 'lambo'),
       ],
     },
     {
       id: 3,
-      name: '3. 地库承重柱左倒库',
+      name: '3. 超跑地库 · 承重柱左倒库',
       shortName: '第3关 地库左倒库',
       env: 'garage',
       arenaW: 24,
       arenaH: 17.5,
-      hint: '目标车位在左后方且紧邻承重柱！挂 R 档向左打方向，紧盯左后视镜避开黄黑承重柱，同时看前风挡防蹭对面车头。',
+      hint: '顶级豪车地库！目标车位在左后方且紧邻承重柱，旁停保时捷 911 与法拉利 F8，R 档向左打方向轻踩油门，盯紧左后视镜避开立柱！',
       player: { x: 15.8, y: 9.0, angle: 0 },
       target: { x: 11.7, y: 3.65, length: 5.3, width: 2.68, angle: Math.PI / 2, bayType: 'reverse' },
       decoBays: [
@@ -3146,18 +3331,18 @@
         { x: 17.6, y: 14.3, length: 4.9, width: 2.7, angle: -Math.PI / 2 },
       ],
       obstacles: [
-        // Top row cars + yellow-black concrete pillars
-        makeObstacleCar(8.85, 3.65, Math.PI / 2, '#e2e8f0'),
+        // Top row supercars + yellow-black concrete pillars
+        makeObstacleCar(8.85, 3.65, Math.PI / 2, '#f1f5f9', 4.52, 1.85, 'porsche'),
         makePillar(13.52, 5.85, 0.65),
         makePillar(7.05, 5.85, 0.65),
-        makeObstacleCar(15.4, 3.65, Math.PI / 2, '#334155'),
-        makeObstacleCar(18.25, 3.65, Math.PI / 2, '#991b1b'),
+        makeObstacleCar(15.4, 3.65, Math.PI / 2, '#d91c24', 4.55, 1.88, 'ferrari'),
+        makeObstacleCar(18.25, 3.65, Math.PI / 2, '#facc15', 4.52, 1.88, 'lambo'),
         makeStopper(11.7, 1.18, Math.PI / 2),
-        // Opposite row across narrow ~5.55m aisle (fits cleanly inside bottom wall!)
-        makeObstacleCar(8.6, 14.3, -Math.PI / 2, '#0f766e'),
-        makeObstacleCar(11.6, 14.3, -Math.PI / 2, '#94a3b8'),
-        makeObstacleCar(14.6, 14.3, -Math.PI / 2, '#1e3a8a'),
-        makeObstacleCar(17.6, 14.3, -Math.PI / 2, '#b45309'),
+        // Opposite row across narrow ~5.55m aisle
+        makeObstacleCar(8.6, 14.3, -Math.PI / 2, '#1e2430', 4.65, 1.88, 'rolls'),
+        makeObstacleCar(11.6, 14.3, -Math.PI / 2, '#cbd5e1', 4.58, 1.86, 'amg'),
+        makeObstacleCar(14.6, 14.3, -Math.PI / 2, '#0284c7', 4.52, 1.85, 'porsche'),
+        makeObstacleCar(17.6, 14.3, -Math.PI / 2, '#f97316', 4.52, 1.88, 'lambo'),
         // Garage concrete walls
         makeRectWall(12, 0.45, 24, 0.8, 0, 'wall', 3.2),
         makeRectWall(12, 17.15, 24, 0.6, 0, 'wall', 3.2),
@@ -3165,12 +3350,12 @@
     },
     {
       id: 4,
-      name: '4. 紧凑侧方+施工锥桶',
+      name: '4. 紧凑侧方 · 法拉利×保时捷夹击',
       shortName: '第4关 紧凑侧方',
       env: 'outdoor',
       arenaW: 24,
       arenaH: 14,
-      hint: '前后车距收窄且对向车道有施工锥桶！善用「镜面下翻 (M)」精准控制后轮与路沿间距，必要时挂 D 档前后微调居中。',
+      hint: '前后紧贴法拉利 F8 与碳黑保时捷 911，对向还有施工锥桶！善用「镜面下翻 (M)」观察后轮与路沿，在 D/R 档间轻踩油门精准居中！',
       player: { x: 17.1, y: 7.45, angle: 0 },
       target: { x: 12.0, y: 10.1, length: 6.05, width: 2.28, angle: 0, bayType: 'parallel' },
       decoBays: [
@@ -3179,8 +3364,8 @@
       ],
       roadLines: [ { y: 6.0, dashed: true } ],
       obstacles: [
-        makeObstacleCar(17.55, 10.1, 0, '#991b1b'),
-        makeObstacleCar(6.45, 10.1, 0, '#334155'),
+        makeObstacleCar(17.55, 10.1, 0, '#d91c24', 4.55, 1.86, 'ferrari'),
+        makeObstacleCar(6.45, 10.1, 0, '#1e2430', 4.52, 1.85, 'porsche'),
         // Roadwork cones narrowing opposite lane
         makeCone(7.6, 4.75),
         makeCone(9.6, 4.75),
@@ -3188,7 +3373,7 @@
         makeCone(13.6, 4.75),
         makeCone(15.6, 4.75),
         makeCone(17.6, 4.75),
-        makeObstacleCar(12.6, 3.1, Math.PI, '#b45309', 4.8, 1.95),
+        makeObstacleCar(12.6, 3.1, Math.PI, '#1e293b', 4.82, 1.94, 'rolls'),
         // Curbs
         makeRectWall(12, 12.35, 24, 1.8, 0, 'curb', 0.3),
         makeRectWall(12, 1.25, 24, 1.5, 0, 'curb', 0.3),
@@ -3196,12 +3381,12 @@
     },
     {
       id: 5,
-      name: '5. 地库断头路大师挑战',
+      name: '5. 超跑地库 · 断头路大师挑战',
       shortName: '第5关 断头路大师',
       env: 'garage',
       arenaW: 24,
       arenaH: 16,
-      hint: '右侧是地库断头墙且车位旁有立柱！先向前靠近断头墙适度偏左摆角度，再分两把揉库精准倒进角落车位。',
+      hint: '当前已挂 D 档！先轻踩油门绕过锥桶靠近断头墙并向左借角，再刹车切 R 档分把揉库，0 剐蹭停入豪车阵角落车位！',
       player: { x: 6.0, y: 7.35, angle: 0 },
       target: { x: 17.3, y: 12.85, length: 5.3, width: 2.60, angle: -Math.PI / 2, bayType: 'reverse' },
       decoBays: [
@@ -3210,15 +3395,15 @@
         { x: 8.9, y: 12.85, length: 5.3, width: 2.6, angle: -Math.PI / 2 },
       ],
       obstacles: [
-        // Bottom row parked cars + corner pillar
-        makeObstacleCar(14.5, 12.85, -Math.PI / 2, '#94a3b8'),
-        makeObstacleCar(11.7, 12.85, -Math.PI / 2, '#1e3a8a'),
-        makeObstacleCar(8.9, 12.85, -Math.PI / 2, '#e2e8f0'),
+        // Bottom row parked supercars + corner pillar
+        makeObstacleCar(14.5, 12.85, -Math.PI / 2, '#d91c24', 4.55, 1.86, 'ferrari'),
+        makeObstacleCar(11.7, 12.85, -Math.PI / 2, '#facc15', 4.52, 1.85, 'porsche'),
+        makeObstacleCar(8.9, 12.85, -Math.PI / 2, '#1e2430', 4.65, 1.88, 'rolls'),
         makePillar(19.2, 10.45, 0.62),
         makeStopper(17.3, 15.32, -Math.PI / 2),
-        // Top row parked cars + cones
-        makeObstacleCar(8.0, 2.6, 0, '#0f766e'),
-        makeObstacleCar(14.8, 2.6, 0, '#4c1d95'),
+        // Top row parked supercars + cones
+        makeObstacleCar(8.0, 2.6, 0, '#22c55e', 4.52, 1.88, 'lambo'),
+        makeObstacleCar(14.8, 2.6, 0, '#7e22ce', 4.52, 1.88, 'lambo'),
         makeCone(11.4, 4.4),
         makeCone(19.6, 4.4),
         makePillar(11.4, 2.6, 0.65),
@@ -3233,18 +3418,18 @@
   function createDefaultCustomLevel() {
     return {
       id: 'custom',
-      name: '自定义场地',
+      name: '自定义超跑场地',
       shortName: '自定义',
       env: 'outdoor',
       arenaW: 24,
       arenaH: 16,
-      hint: '这是你的自定义练习场地！可随时点击右上角「返回编辑布局」增删障碍物或重新摆放车位与车辆位置。',
+      hint: '这是你的自定义练习场地！可随时点击「返回编辑」自由摆放保时捷、法拉利、兰博基尼、劳斯莱斯与各类障碍物。',
       player: { x: 16.5, y: 7.4, angle: 0 },
       target: { x: 12.0, y: 10.4, length: 6.4, width: 2.38, angle: 0, bayType: 'parallel' },
       decoBays: [],
       obstacles: [
-        makeObstacleCar(17.8, 10.4, 0, '#e2e8f0'),
-        makeObstacleCar(6.2, 10.4, 0, '#1e3a8a'),
+        makeObstacleCar(17.8, 10.4, 0, '#d91c24', 4.55, 1.86, 'ferrari'),
+        makeObstacleCar(6.2, 10.4, 0, '#cbd5e1', 4.52, 1.85, 'porsche'),
         makeCone(10.0, 4.5),
         makeCone(14.0, 4.5),
         makeRectWall(12, 12.8, 20, 0.9, 0, 'curb', 0.3),
@@ -3277,9 +3462,24 @@
     try { localStorage.setItem(STORAGE_KEY_STARS, JSON.stringify(savedStars)); } catch (_) {}
   }
 
+  let savedPlayerCar = 'porsche';
+  try {
+    const rawCar = localStorage.getItem(STORAGE_KEY_CAR);
+    if (rawCar && PLAYER_CARS[rawCar]) savedPlayerCar = rawCar;
+  } catch (_) {}
+
+  function savePlayerCar() {
+    try { localStorage.setItem(STORAGE_KEY_CAR, state.playerCarId); } catch (_) {}
+  }
+
+  function getPlayerCarSpec() {
+    return PLAYER_CARS[state.playerCarId] || PLAYER_CARS.porsche;
+  }
+
   const state = {
     currentLevelIdx: 0, // 0..4 for builtin, 'custom' for custom
     viewMode: 'cockpit', // 'cockpit' (default 1st-person) | 'split' | 'topdown'
+    playerCarId: savedPlayerCar, // 'porsche' | 'ferrari' | 'lambo' | 'rolls'
     editorActive: false,
     mobilePreferLandscape: true, // Mobile phones default to landscape orientation
     isMobileUI: false,
@@ -3330,11 +3530,12 @@
       hits: [],
     },
 
-    // Input flags
+    // Realistic Input flags (Gas + Brake + Steering; direction governed by P/R/D gear!)
     keys: {
-      fwd: false, rev: false, left: false, right: false, brake: false,
+      gas: false, left: false, right: false, brake: false,
     },
-    pedal: { fwd: false, rev: false, brake: false },
+    pedal: { gas: false, brake: false },
+    parkGasWarnCooldown: 0,
 
     // Editor state
     editor: {
@@ -3343,6 +3544,7 @@
       selected: null,      // { kind: 'player'|'target'|'obstacle', index?: number }
       dragging: null,      // { mode: 'move'|'rotate', offsetX, offsetY }
       carColor: OBSTACLE_COLORS[0],
+      carModel: 'ferrari',
     },
 
     // Full parking trajectory recording & replay state
@@ -3891,7 +4093,9 @@
     computeRadar();
     evaluateParking();
     gl3D.sceneDirty = true;
+    three3D.sceneDirty = true;
     syncUIAll();
+    updateLiveHUD();
     updateCanvasSizes();
   }
 
@@ -3905,12 +4109,12 @@
     if (state.apa.active) {
       stepAutoParkControl(dt);
     } else {
-      const fwdIn = state.keys.fwd || state.pedal.fwd;
-      const revIn = state.keys.rev || state.pedal.rev;
+      const gasIn = state.keys.gas || state.pedal.gas;
       const brkIn = state.keys.brake || state.pedal.brake;
       const steerIn = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
 
-      if (fwdIn || revIn || steerIn !== 0) {
+      if (state.parkGasWarnCooldown > 0) state.parkGasWarnCooldown -= dt;
+      if (gasIn || steerIn !== 0) {
         if (!state.started) state.started = true;
       }
       if (state.started) state.elapsed += dt;
@@ -3925,35 +4129,36 @@
         else car.steer -= Math.sign(car.steer) * returnRate * dt;
       }
 
-      // Longitudinal acceleration + smart automatic D/R gear transition
+      // Authentic Automatic Transmission: P (Parked), R (Reverse), D (Drive) + Brake + Gas!
       car.braking = false;
 
-      if (brkIn || car.gear === 'P') {
+      if (brkIn) {
         car.braking = true;
         if (Math.abs(car.speed) <= CAR.BRAKE_DECEL * dt) car.speed = 0;
         else car.speed -= Math.sign(car.speed) * CAR.BRAKE_DECEL * dt;
-        // Allow moving out of P if user actively presses gas
-        if (car.gear === 'P' && !brkIn) {
-          if (fwdIn) setGear('D');
-          else if (revIn) setGear('R');
+      } else if (car.gear === 'P') {
+        car.braking = true;
+        if (Math.abs(car.speed) <= CAR.BRAKE_DECEL * dt) car.speed = 0;
+        else car.speed -= Math.sign(car.speed) * CAR.BRAKE_DECEL * dt;
+        if (gasIn && state.parkGasWarnCooldown <= 0) {
+          state.parkGasWarnCooldown = 2.0;
+          showToast('🅿️ 当前为 P 驻车档，请先切换 D 前进或 R 倒车档再踩油门');
         }
-      } else if (fwdIn && !revIn) {
-        if (car.speed < -0.06) {
-          // Braking from reverse
-          car.braking = true;
-          car.speed = Math.min(0, car.speed + CAR.BRAKE_DECEL * dt);
-        } else {
-          if (car.gear !== 'D') setGear('D');
-          car.speed = Math.min(CAR.MAX_FWD_SPEED, car.speed + CAR.ACCEL * dt);
-        }
-      } else if (revIn && !fwdIn) {
-        if (car.speed > 0.06) {
-          // Braking from forward
-          car.braking = true;
-          car.speed = Math.max(0, car.speed - CAR.BRAKE_DECEL * dt);
-        } else {
-          if (car.gear !== 'R') setGear('R');
-          car.speed = Math.max(-CAR.MAX_REV_SPEED, car.speed - CAR.ACCEL * 0.85 * dt);
+      } else if (gasIn) {
+        if (car.gear === 'D') {
+          if (car.speed < -0.04) {
+            car.braking = true;
+            car.speed = Math.min(0, car.speed + CAR.BRAKE_DECEL * dt);
+          } else {
+            car.speed = Math.min(CAR.MAX_FWD_SPEED, car.speed + CAR.ACCEL * dt);
+          }
+        } else if (car.gear === 'R') {
+          if (car.speed > 0.04) {
+            car.braking = true;
+            car.speed = Math.max(0, car.speed - CAR.BRAKE_DECEL * dt);
+          } else {
+            car.speed = Math.max(-CAR.MAX_REV_SPEED, car.speed - CAR.ACCEL * 0.85 * dt);
+          }
         }
       } else {
         // Natural rolling resistance
@@ -4029,14 +4234,21 @@
     }
   }
 
-  function setGear(g) {
+  function setGear(g, fromManual = false) {
     if (state.car.gear === g) return;
+    // Realistic transmission safeguard: warn if shifting direction at high speed, smoothly halt if crawling
+    if (fromManual && Math.abs(state.car.speed) > 1.35) {
+      showToast('⚠️ 车速较快，请先踩刹车减速再换挡');
+      return;
+    }
+    if ((g === 'D' && state.car.speed < 0) || (g === 'R' && state.car.speed > 0) || g === 'P') {
+      state.car.speed = 0;
+    }
     if ((g === 'D' || g === 'R') && (state.lastGearForShift === 'D' || state.lastGearForShift === 'R') && g !== state.lastGearForShift) {
       if (state.started) state.shifts++;
     }
     if (g === 'D' || g === 'R') state.lastGearForShift = g;
     state.car.gear = g;
-    if (g === 'P') state.car.speed = 0;
     if (state.started) recordKeyframe(true);
     playBeep(660, 0.03, 0.03);
     updateGearUI();
@@ -4112,8 +4324,8 @@
       };
     }
 
-    state.keys.fwd = state.keys.rev = state.keys.left = state.keys.right = state.keys.brake = false;
-    state.pedal.fwd = state.pedal.rev = state.pedal.brake = false;
+    state.keys.gas = state.keys.left = state.keys.right = state.keys.brake = false;
+    state.pedal.gas = state.pedal.brake = false;
 
     state.replay.active = true;
     state.replay.playing = true;
@@ -4847,8 +5059,8 @@
     state.apa.planMs = planMs;
     state.apa.stuckTimer = 0;
 
-    state.keys.fwd = state.keys.rev = state.keys.left = state.keys.right = state.keys.brake = false;
-    state.pedal.fwd = state.pedal.rev = state.pedal.brake = false;
+    state.keys.gas = state.keys.left = state.keys.right = state.keys.brake = false;
+    state.pedal.gas = state.pedal.brake = false;
     if (!state.started) state.started = true;
 
     renderApaStepsUI();
@@ -4992,7 +5204,7 @@
   /* =========================================================================
    * 8A. PROCEDURAL REALISTIC TEXTURE GENERATOR (14 Seamless 512px Materials)
    * ========================================================================= */
-  const TEX = {
+    const TEX = {
     ASPHALT: 0,
     EPOXY: 1,
     CONCRETE: 2,
@@ -5007,7 +5219,10 @@
     GRILLE: 11,
     GARAGE_WALL: 12,
     STOPPER: 13,
-    COUNT: 14,
+    CARBON: 14,
+    PANTHEON: 15,
+    TIRE_GOLD: 16,
+    COUNT: 17,
   };
 
   function makePRNG(seed) {
@@ -5505,6 +5720,108 @@
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       for (let y = 0; y < S; y += 16) ctx.fillRect(0, y, S, 4);
       addGrain(ctx, S, rand, 16, 2);
+    });
+
+    // 14. TEX_CARBON: 2x2 diagonal twill woven motorsport carbon fiber (wings, splitters, diffusers)
+    TEXTURE_CACHE.canvases[TEX.CARBON] = makeTex(1616, (ctx, S) => {
+      ctx.fillStyle = '#12151c';
+      ctx.fillRect(0, 0, S, S);
+      const cell = 16;
+      for (let y = 0; y < S; y += cell) {
+        for (let x = 0; x < S; x += cell) {
+          const phase = ((x / cell) + (y / cell)) % 4;
+          const g = ctx.createLinearGradient(x, y, x + cell, y + cell);
+          if (phase < 2) {
+            g.addColorStop(0, '#363d49');
+            g.addColorStop(0.5, '#1d222b');
+            g.addColorStop(1, '#0e1116');
+          } else {
+            g.addColorStop(0, '#12161d');
+            g.addColorStop(0.5, '#2b323d');
+            g.addColorStop(1, '#10141a');
+          }
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, cell - 1, cell - 1);
+        }
+      }
+    });
+
+    // 15. TEX_PANTHEON: Rolls-Royce / AMG gleaming vertical chrome waterfall grille bars
+    TEXTURE_CACHE.canvases[TEX.PANTHEON] = makeTex(1717, (ctx, S) => {
+      ctx.fillStyle = '#090c11';
+      ctx.fillRect(0, 0, S, S);
+      const bars = 18;
+      const step = S / bars;
+      for (let i = 0; i < bars; i++) {
+        const bx = i * step + step * 0.22;
+        const bw = step * 0.56;
+        const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+        g.addColorStop(0, '#7a8492');
+        g.addColorStop(0.35, '#f8fafc');
+        g.addColorStop(0.65, '#ffffff');
+        g.addColorStop(1, '#64748b');
+        ctx.fillStyle = g;
+        ctx.fillRect(bx, 18, bw, S - 36);
+      }
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 22;
+      ctx.strokeRect(11, 11, S - 22, S - 22);
+    });
+
+    // 16. TEX_TIRE_GOLD: Forged dark-satin center-lock 10-spoke Porsche GT3 wheel + PCCB yellow caliper
+    TEXTURE_CACHE.canvases[TEX.TIRE_GOLD] = makeTex(1818, (ctx, S) => {
+      const cx = S * 0.5, cy = S * 0.5, R = S * 0.485;
+      ctx.clearRect(0, 0, S, S);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+      const tireG = ctx.createRadialGradient(cx, cy, R * 0.62, cx, cy, R);
+      tireG.addColorStop(0, '#181c22');
+      tireG.addColorStop(0.45, '#262b33');
+      tireG.addColorStop(1, '#0b0e12');
+      ctx.fillStyle = tireG;
+      ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = '#0a0e13';
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.66, 0, Math.PI * 2); ctx.fill();
+      // Drilled carbon-ceramic brake disc
+      const discG = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 0.52);
+      discG.addColorStop(0, '#30363e');
+      discG.addColorStop(0.75, '#59616c');
+      discG.addColorStop(1, '#2b3038');
+      ctx.fillStyle = discG;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.52, 0, Math.PI * 2); ctx.fill();
+      // Iconic bright yellow PCCB ceramic brake caliper
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(cx + R * 0.28, cy - R * 0.08, R * 0.17, -0.75, 0.75); ctx.fill();
+      // Outer satin-gold forged alloy lip
+      ctx.strokeStyle = '#d4b46a';
+      ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.64, 0, Math.PI * 2); ctx.stroke();
+      // 10-spoke motorsport Y-forged spokes
+      for (let i = 0; i < 10; i++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((i * Math.PI * 2) / 10);
+        const spG = ctx.createLinearGradient(-8, 0, 8, 0);
+        spG.addColorStop(0, '#9a8048');
+        spG.addColorStop(0.5, '#f0d895');
+        spG.addColorStop(1, '#756034');
+        ctx.fillStyle = spG;
+        ctx.beginPath();
+        ctx.moveTo(-7, -R * 0.12);
+        ctx.lineTo(-4.5, -R * 0.63);
+        ctx.lineTo(4.5, -R * 0.63);
+        ctx.lineTo(7, -R * 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // Red/black motorsport center-lock nut
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.restore();
     });
 
     // Dedicated Cabin Interior Textures (Leather Dashboard + Woven Pillar Fabric)
@@ -6619,7 +6936,7 @@
       function cp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
       const vBody = side * CAR.HALF_W;
       const vIn = side * (CAR.HALF_W - 0.13);
-      const bluePaint = [0.14, 0.36, 0.84, 1];
+      const bluePaint = [...hexToRgb01(getPlayerCarSpec().color), 1];
       const chrome = [0.88, 0.91, 0.95, 1];
 
       // Real 3D rear tire & round alloy rim (crystal clear when mirrors tilted down!)
@@ -7338,9 +7655,1337 @@
     }
   }
 
+  /* =========================================================================
+   * 8C. THREE.JS REAL-TIME PBR SUPERCAR 3D ENGINE (MeshPhysicalMaterial
+   *     Clearcoat, PMREM IBL Reflections, PCFSoftShadowMap, Curved Bezier
+   *     Porsche 911 GT3 / Ferrari F8 / Lamborghini Huracan / Rolls-Royce!)
+   * ========================================================================= */
+  const three3D = {
+    loading: false,
+    ready: false,
+    failed: false,
+    THREE: null,
+    renderer: null,
+    scene: null,
+    camera: null,
+    skyMesh: null,
+    skyUniforms: null,
+    staticGroup: null,
+    playerCarGroup: null,
+    playerCarModelId: null,
+    playerBrakeLights: [],
+    playerFrontWheels: [],
+    playerAllWheels: [],
+    targetBayGroup: null,
+    targetBayFillMat: null,
+    targetBayLineMat: null,
+    targetBayPMat: null,
+    backupRibbonGroup: null,
+    textures: null,
+    envOutdoor: null,
+    envGarage: null,
+    sunLight: null,
+    hemiLight: null,
+    fillLight: null,
+    garageLights: [],
+    sceneDirty: true,
+    wheelSpinAngle: 0,
+  };
+
+  function bootThreeEngine() {
+    if (three3D.loading || three3D.ready || three3D.failed) return;
+    three3D.loading = true;
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js',
+      'https://unpkg.com/three@0.170.0/build/three.module.min.js',
+    ];
+    (async () => {
+      let mod = null;
+      for (const u of urls) {
+        try {
+          mod = await import(u);
+          if (mod && mod.WebGLRenderer) break;
+        } catch (_) {}
+      }
+      if (!mod || !mod.WebGLRenderer) {
+        three3D.failed = true;
+        three3D.loading = false;
+        return;
+      }
+      try {
+        setupThreeRenderer(mod);
+        three3D.ready = true;
+        three3D.sceneDirty = true;
+      } catch (err) {
+        console.warn('Three.js init fallback to built-in WebGL2:', err);
+        three3D.failed = true;
+      } finally {
+        three3D.loading = false;
+      }
+    })();
+  }
+
+  function buildThreeEnvMap(THREE, renderer, isGarage) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    if (isGarage) {
+      // Underground architectural garage reflection map with glowing overhead fluorescent light bands!
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.0, '#1a222d');
+      g.addColorStop(0.42, '#242e3b');
+      g.addColorStop(0.50, '#1e3a34');
+      g.addColorStop(0.58, '#28363a');
+      g.addColorStop(1.0, '#161f24');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+      // Bright overhead fluorescent tube reflection strips (creates authentic showroom streak highlights on curved clearcoat!)
+      for (let x = 28; x < 512; x += 96) {
+        const lg = ctx.createLinearGradient(x, 18, x, 58);
+        lg.addColorStop(0, 'rgba(224,244,255,0)');
+        lg.addColorStop(0.5, 'rgba(255,255,255,0.98)');
+        lg.addColorStop(1, 'rgba(224,244,255,0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(x, 22, 62, 26);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 6, 31, 50, 8);
+      }
+      // Side green garage wall stripe band in reflection
+      ctx.fillStyle = 'rgba(22, 163, 74, 0.35)';
+      ctx.fillRect(0, 128, 512, 10);
+    } else {
+      // Bright outdoor daylight studio-sky reflection map with warm sun highlight & cloud bands
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.0, '#1a4a8a');
+      g.addColorStop(0.32, '#5e9ad8');
+      g.addColorStop(0.49, '#e6eff7');
+      g.addColorStop(0.52, '#5a636e');
+      g.addColorStop(1.0, '#2a3038');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+      // Soft cloud highlights
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      for (let x = 20; x < 512; x += 82) {
+        ctx.beginPath();
+        ctx.ellipse(x + 25, 76 + (x % 24), 48, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Intense warm solar highlight for razor-sharp automotive clearcoat glint
+      const sg = ctx.createRadialGradient(340, 62, 4, 340, 62, 72);
+      sg.addColorStop(0, 'rgba(255,252,238,1.0)');
+      sg.addColorStop(0.3, 'rgba(255,244,214,0.68)');
+      sg.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(260, 0, 160, 140);
+    }
+    const eqTex = new THREE.CanvasTexture(c);
+    eqTex.mapping = THREE.EquirectangularReflectionMapping;
+    eqTex.colorSpace = THREE.SRGBColorSpace;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envRT = pmrem.fromEquirectangular(eqTex);
+    eqTex.dispose();
+    pmrem.dispose();
+    return envRT.texture;
+  }
+
+  function setupThreeRenderer(THREE) {
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    });
+    renderer.setPixelRatio(1); // We size explicitly to exact native canvas W x H
+    renderer.setSize(512, 512, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    renderer.domElement.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      three3D.ready = false;
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      three3D.ready = false;
+      three3D.failed = false;
+      setupThreeRenderer(THREE);
+      three3D.ready = true;
+      three3D.sceneDirty = true;
+    });
+
+    const tc = buildProceduralTextures();
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+    const makeThreeTex = (idx, repeat = true) => {
+      const t = new THREE.CanvasTexture(tc.canvases[idx]);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = maxAniso;
+      if (repeat) {
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+      }
+      return t;
+    };
+
+    const textures = {
+      asphalt: makeThreeTex(TEX.ASPHALT, true),
+      epoxy: makeThreeTex(TEX.EPOXY, true),
+      concrete: makeThreeTex(TEX.CONCRETE, true),
+      curb: makeThreeTex(TEX.CURB, true),
+      hazard: makeThreeTex(TEX.HAZARD, true),
+      carPaint: makeThreeTex(TEX.CAR_PAINT, false),
+      carGlass: makeThreeTex(TEX.CAR_GLASS, false),
+      tire: makeThreeTex(TEX.TIRE, false),
+      tireGold: makeThreeTex(TEX.TIRE_GOLD, false),
+      building: makeThreeTex(TEX.BUILDING, true),
+      foliage: makeThreeTex(TEX.FOLIAGE, true),
+      roadPaint: makeThreeTex(TEX.ROAD_PAINT, true),
+      grille: makeThreeTex(TEX.GRILLE, true),
+      garageWall: makeThreeTex(TEX.GARAGE_WALL, true),
+      stopper: makeThreeTex(TEX.STOPPER, false),
+      carbon: makeThreeTex(TEX.CARBON, true),
+      pantheon: makeThreeTex(TEX.PANTHEON, false),
+    };
+    textures.carbon.repeat.set(4, 4);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.12, 130);
+
+    // Procedural Sky Dome Sphere (smooth Rayleigh sky + glowing sun + drifting clouds + urban skyline)
+    const skyUniforms = {
+      uIsGarage: { value: 0 },
+      uTime: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(SUN_DIR.x, SUN_DIR.z, SUN_DIR.y).normalize() },
+    };
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        varying vec3 vDir;
+        uniform float uIsGarage;
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        float h21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float vn(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 4; i++) { v += a * vn(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; }
+          return v;
+        }
+        void main() {
+          vec3 d = normalize(vDir);
+          if (uIsGarage > 0.5) {
+            vec3 c = mix(vec3(0.08, 0.10, 0.14), vec3(0.15, 0.18, 0.23), smoothstep(-0.2, 0.4, d.y));
+            gl_FragColor = vec4(c, 1.0);
+            return;
+          }
+          float elev = clamp(d.y, 0.0, 1.0);
+          vec3 sky = mix(vec3(0.84, 0.89, 0.95), vec3(0.40, 0.65, 0.90), pow(elev, 0.44));
+          sky = mix(sky, vec3(0.14, 0.35, 0.68), pow(elev, 1.15));
+          float sAmt = max(dot(d, uSunDir), 0.0);
+          sky += vec3(1.0, 0.92, 0.76) * pow(sAmt, 10.0) * 0.22;
+          sky += vec3(1.0, 0.98, 0.90) * pow(sAmt, 180.0) * 0.90;
+          if (d.y > 0.02) {
+            vec2 uv = d.xz / (d.y + 0.18) * 1.15 + vec2(uTime * 0.008, uTime * 0.003);
+            float cm = smoothstep(0.48, 0.78, fbm(uv)) * smoothstep(0.02, 0.16, d.y) * (1.0 - smoothstep(0.65, 0.98, d.y) * 0.5);
+            sky = mix(sky, mix(vec3(0.85, 0.89, 0.94), vec3(1.0, 0.99, 0.97), 0.55 + 0.45 * sAmt), cm * 0.68);
+          }
+          float az = atan(d.z, d.x);
+          float cityH = 0.015 + 0.024 * step(0.45, fract(az * 7.5)) * vn(vec2(az * 14.0, 1.3)) + 0.015 * vn(vec2(az * 31.0, 4.7));
+          if (d.y > -0.02 && d.y < cityH) {
+            sky = mix(sky, vec3(0.56, 0.63, 0.72), smoothstep(cityH, cityH - 0.005, d.y) * 0.55);
+          }
+          if (d.y < 0.0) sky = mix(vec3(0.70, 0.76, 0.82), vec3(0.22, 0.25, 0.29), smoothstep(0.0, -0.15, d.y));
+          gl_FragColor = vec4(sky, 1.0);
+        }
+      `,
+    });
+    const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(100, 28, 18), skyMat);
+    skyMesh.frustumCulled = false;
+    scene.add(skyMesh);
+
+    // Lighting rig
+    const hemiLight = new THREE.HemisphereLight(0xc2dcff, 0x4b4640, 0.95);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.35);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 65;
+    sunLight.shadow.camera.left = -22;
+    sunLight.shadow.camera.right = 22;
+    sunLight.shadow.camera.top = 22;
+    sunLight.shadow.camera.bottom = -22;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.028;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    const fillLight = new THREE.DirectionalLight(0x8cb8ff, 0.55);
+    fillLight.position.set(-14, 10, 16);
+    scene.add(fillLight);
+
+    const staticGroup = new THREE.Group();
+    const targetBayGroup = new THREE.Group();
+    const backupRibbonGroup = new THREE.Group();
+    scene.add(staticGroup, targetBayGroup, backupRibbonGroup);
+
+    three3D.THREE = THREE;
+    three3D.renderer = renderer;
+    three3D.scene = scene;
+    three3D.camera = camera;
+    three3D.skyMesh = skyMesh;
+    three3D.skyUniforms = skyUniforms;
+    three3D.staticGroup = staticGroup;
+    three3D.targetBayGroup = targetBayGroup;
+    three3D.backupRibbonGroup = backupRibbonGroup;
+    three3D.textures = textures;
+    three3D.sunLight = sunLight;
+    three3D.hemiLight = hemiLight;
+    three3D.fillLight = fillLight;
+    three3D.envOutdoor = buildThreeEnvMap(THREE, renderer, false);
+    three3D.envGarage = buildThreeEnvMap(THREE, renderer, true);
+  }
+
+  /* ---- Bespoke Curved 3D Supercar Builder (Porsche 911 GT3 / Ferrari F8 / Lambo / Rolls / AMG) ---- */
+  function createThreeSupercar(THREE, modelId, colorHex, L, W, isPlayer = false) {
+    const group = new THREE.Group();
+    const hl = L * 0.5, hw = W * 0.5;
+    const tex = three3D.textures;
+    const model = SUPERCAR_MODELS.includes(modelId) ? modelId : 'porsche';
+
+    // Luxury PBR Clearcoat Automotive Paint (deep pigmented basecoat + crisp dielectric clearcoat!)
+    const paintMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(colorHex || '#c8121a'),
+      metalness: model === 'rolls' ? 0.42 : 0.24,
+      roughness: 0.26,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      reflectivity: 0.85,
+      envMapIntensity: 0.92,
+    });
+    const silverSatinMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbac6d4,
+      metalness: 0.65,
+      roughness: 0.28,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.08,
+    });
+    const carbonMat = new THREE.MeshPhysicalMaterial({
+      map: tex.carbon,
+      color: 0xffffff,
+      metalness: 0.25,
+      roughness: 0.34,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+    });
+    const darkTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x12161d,
+      metalness: 0.2,
+      roughness: 0.62,
+    });
+    const chromeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf1f5f9,
+      metalness: 0.98,
+      roughness: 0.07,
+      clearcoat: 0.5,
+      envMapIntensity: 2.0,
+    });
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x162436,
+      metalness: 0.12,
+      roughness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 2.1,
+    });
+    const clearEngineGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1d2b3c,
+      metalness: 0.05,
+      roughness: 0.06,
+      transparent: true,
+      opacity: 0.42,
+      clearcoat: 1.0,
+      envMapIntensity: 1.8,
+    });
+    const grilleMat = new THREE.MeshStandardMaterial({
+      map: model === 'rolls' || model === 'amg' ? tex.pantheon : tex.grille,
+      metalness: model === 'rolls' || model === 'amg' ? 0.88 : 0.4,
+      roughness: model === 'rolls' || model === 'amg' ? 0.16 : 0.52,
+    });
+    const headLightMat = new THREE.MeshStandardMaterial({
+      color: 0xfffdf5,
+      emissive: 0xfff4d6,
+      emissiveIntensity: 1.75,
+      roughness: 0.1,
+    });
+    const drlMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xe6f4ff,
+      emissiveIntensity: 2.0,
+    });
+    const tailMat = new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      emissive: 0xef2323,
+      emissiveIntensity: isPlayer ? 1.15 : 0.9,
+      roughness: 0.14,
+    });
+    const yellowBadgeMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0xca8a04,
+      emissiveIntensity: 0.25,
+      metalness: 0.35,
+      roughness: 0.25,
+    });
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x1d4ed8,
+      roughness: 0.42,
+      metalness: 0.15,
+    });
+
+    function addMesh(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, opts = {}) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+      if (opts.cast !== false) m.castShadow = true;
+      if (opts.recv !== false) m.receiveShadow = true;
+      if (opts.hideFromDriverEye) m.userData.hideFromDriverEye = true;
+      if (opts.hideFromMirrors) m.userData.hideFromMirrors = true;
+      if (opts.isBrakeLight) m.userData.isBrakeLight = true;
+      group.add(m);
+      return m;
+    }
+
+    function extrudeCentered(shape, depth, bevelT, bevelS, mat, yOff = 0, opts = {}) {
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: bevelT > 0,
+        bevelThickness: bevelT,
+        bevelSize: bevelS,
+        bevelSegments: 4,
+        curveSegments: 18,
+      });
+      geo.translate(0, yOff, -depth * 0.5);
+      geo.computeVertexNormals();
+      return addMesh(geo, mat, 0, 0, 0, 0, 0, 0, opts);
+    }
+
+    // 1. SCULPTED CURVED LOWER BODY & SILHOUETTE PER BRAND!
+    const bodyW = W - 0.14;
+    if (model === 'porsche') {
+      // Iconic Porsche 911 GT3 RS: sloping curved nose, arched 911 dome, continuous teardrop fastback!
+      const lower = new THREE.Shape();
+      lower.moveTo(-hl * 0.96, 0.22);
+      lower.lineTo(hl * 0.94, 0.20);
+      lower.quadraticCurveTo(hl * 1.01, 0.34, hl * 0.94, 0.54);
+      lower.bezierCurveTo(hl * 0.72, 0.68, hl * 0.44, 0.75, hl * 0.30, 0.78);
+      lower.lineTo(-hl * 0.88, 0.81);
+      lower.quadraticCurveTo(-hl * 0.99, 0.74, -hl * 0.98, 0.45);
+      lower.closePath();
+      extrudeCentered(lower, bodyW, 0.065, 0.05, paintMat);
+
+      // Smoothly sculpted raised twin "Frog-Eye" Porsche front fenders flanking central frunk!
+      const smokedLensMat = new THREE.MeshPhysicalMaterial({
+        color: 0x101824,
+        metalness: 0.2,
+        roughness: 0.08,
+        clearcoat: 1.0,
+        envMapIntensity: 1.5,
+      });
+      for (const s of [-1, 1]) {
+        const fender = new THREE.Shape();
+        fender.moveTo(hl * 0.28, 0.73);
+        fender.bezierCurveTo(hl * 0.52, 0.81, hl * 0.80, 0.75, hl * 0.94, 0.55);
+        fender.lineTo(hl * 0.94, 0.48);
+        fender.lineTo(hl * 0.28, 0.56);
+        fender.closePath();
+        const fGeo = new THREE.ExtrudeGeometry(fender, { depth: W * 0.17, bevelEnabled: true, bevelThickness: 0.065, bevelSize: 0.045, bevelSegments: 5, curveSegments: 16 });
+        fGeo.translate(0, 0, -W * 0.085);
+        addMesh(fGeo, paintMat, 0, 0, s * (hw - W * 0.145));
+
+        // Flush elliptical Porsche PDLS Matrix LED Headlamp with signature 4-point glowing LED DRL dots!
+        const lampGrp = new THREE.Group();
+        lampGrp.position.set(hl * 0.855, 0.635, s * (hw - 0.25));
+        lampGrp.rotation.set(0, 0, -0.56);
+        const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.032, 20), smokedLensMat);
+        bezel.scale.set(1.28, 1.0, 0.86);
+        lampGrp.add(bezel);
+        const coreLens = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.036, 16), headLightMat);
+        coreLens.scale.set(1.2, 1.0, 0.85);
+        lampGrp.add(coreLens);
+        for (const [dx, dz] of [[-0.075, -0.042], [-0.075, 0.042], [0.075, -0.042], [0.075, 0.042]]) {
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), drlMat);
+          dot.position.set(dx, 0.018, dz);
+          lampGrp.add(dot);
+        }
+        group.add(lampGrp);
+      }
+
+      // Continuous sweeping 911 Teardrop Fastback Cabin Greenhouse!
+      const cab = new THREE.Shape();
+      cab.moveTo(hl * 0.34, 0.78);
+      cab.bezierCurveTo(hl * 0.18, 1.16, -hl * 0.02, 1.29, -hl * 0.24, 1.27);
+      cab.bezierCurveTo(-hl * 0.54, 1.24, -hl * 0.78, 0.96, -hl * 0.93, 0.80);
+      cab.closePath();
+      extrudeCentered(cab, bodyW * 0.78, 0.07, 0.04, glassMat, 0, { hideFromDriverEye: true });
+
+      // Painted arched 911 roof cap sitting smoothly over greenhouse
+      const roof = new THREE.Shape();
+      roof.moveTo(hl * 0.11, 1.20);
+      roof.bezierCurveTo(-hl * 0.04, 1.31, -hl * 0.22, 1.30, -hl * 0.42, 1.22);
+      roof.lineTo(-hl * 0.42, 1.15);
+      roof.lineTo(hl * 0.11, 1.14);
+      roof.closePath();
+      extrudeCentered(roof, bodyW * 0.74, 0.05, 0.03, paintMat, 0, { hideFromDriverEye: true });
+
+      // Carbon front splitter & side aero skirts + NACA hood vents
+      addMesh(new THREE.BoxGeometry(0.32, 0.06, W * 0.96), carbonMat, hl * 0.88, 0.18, 0);
+      addMesh(new THREE.BoxGeometry(L * 0.58, 0.09, W + 0.04), carbonMat, -0.05, 0.20, 0);
+      for (const s of [-1, 1]) {
+        addMesh(new THREE.BoxGeometry(0.36, 0.03, 0.14), carbonMat, hl * 0.60, 0.73, s * 0.24, 0, 0, -0.22);
+      }
+      // Porsche golden hood crest
+      addMesh(new THREE.BoxGeometry(0.08, 0.02, 0.065), yellowBadgeMat, hl * 0.88, 0.61, 0, 0, 0, -0.35);
+
+      // ICONIC GT3 RS CARBON SWAN-NECK REAR WING!
+      const wingX = -hl * 0.84;
+      addMesh(new THREE.BoxGeometry(0.34, 0.045, W * 0.96), carbonMat, wingX, 1.18, 0, 0, 0, 0.08);
+      for (const s of [-1, 1]) {
+        // Swan-neck vertical aluminum wing pylons
+        addMesh(new THREE.BoxGeometry(0.18, 0.38, 0.035), darkTrimMat, wingX + 0.04, 0.99, s * 0.30, 0, 0, -0.18);
+        // Sculpted carbon wing endplates
+        addMesh(new THREE.BoxGeometry(0.42, 0.20, 0.03), carbonMat, wingX, 1.16, s * (hw * 0.96), 0, 0, 0.06);
+      }
+
+      // Iconic FULL-WIDTH GLOWING PORSCHE RED LED LIGHTBAR + Center Dual Titanium Exhausts!
+      addMesh(new THREE.BoxGeometry(0.05, 0.075, W * 0.88), tailMat, -hl * 0.985, 0.69, 0, 0, 0, 0, { isBrakeLight: true });
+      addMesh(new THREE.BoxGeometry(0.16, 0.20, W * 0.72), carbonMat, -hl * 0.94, 0.25, 0);
+      for (const s of [-1, 1]) {
+        addMesh(new THREE.CylinderGeometry(0.048, 0.048, 0.14, 14), chromeMat, -hl * 0.98, 0.24, s * 0.11, 0, 0, Math.PI * 0.5);
+      }
+      // Front black sport radiator intakes
+      addMesh(new THREE.BoxGeometry(0.06, 0.20, W * 0.82), grilleMat, hl * 0.97, 0.34, 0);
+    } else if (model === 'ferrari') {
+      // Iconic Ferrari F8 Tributo: razor-low Italian wedge, S-duct hood, visible RED V8 engine, QUAD ROUND TAILLIGHTS!
+      const lower = new THREE.Shape();
+      lower.moveTo(-hl * 0.97, 0.19);
+      lower.lineTo(hl * 0.96, 0.17);
+      lower.quadraticCurveTo(hl * 1.02, 0.28, hl * 0.95, 0.45);
+      lower.bezierCurveTo(hl * 0.68, 0.62, hl * 0.40, 0.69, hl * 0.24, 0.73);
+      lower.lineTo(-hl * 0.52, 0.76);
+      lower.bezierCurveTo(-hl * 0.78, 0.82, -hl * 0.92, 0.84, -hl * 0.99, 0.78);
+      lower.lineTo(-hl * 0.98, 0.38);
+      lower.closePath();
+      extrudeCentered(lower, bodyW, 0.06, 0.045, paintMat);
+
+      // Ultra-low cab-forward teardrop cockpit
+      const cab = new THREE.Shape();
+      cab.moveTo(hl * 0.34, 0.71);
+      cab.bezierCurveTo(hl * 0.14, 1.12, -hl * 0.08, 1.21, -hl * 0.32, 1.17);
+      cab.lineTo(-hl * 0.44, 0.75);
+      cab.closePath();
+      extrudeCentered(cab, bodyW * 0.76, 0.065, 0.035, glassMat, 0, { hideFromDriverEye: true });
+
+      // Sleek painted roof + twin flying buttresses flanking the transparent engine cover!
+      addMesh(new THREE.BoxGeometry(L * 0.26, 0.06, bodyW * 0.72), paintMat, -hl * 0.04, 1.175, 0, 0, 0, -0.04, { hideFromDriverEye: true });
+      for (const s of [-1, 1]) {
+        const buttress = new THREE.Shape();
+        buttress.moveTo(-hl * 0.24, 1.16);
+        buttress.lineTo(-hl * 0.92, 0.82);
+        buttress.lineTo(-hl * 0.92, 0.74);
+        buttress.lineTo(-hl * 0.24, 0.74);
+        buttress.closePath();
+        const bGeo = new THREE.ExtrudeGeometry(buttress, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2 });
+        bGeo.translate(0, 0, -0.08);
+        addMesh(bGeo, paintMat, 0, 0, s * (hw * 0.62), 0, 0, 0, { hideFromDriverEye: true });
+
+        // Sculpted deep black side air intakes + Yellow Scuderia Fender Shields!
+        addMesh(new THREE.BoxGeometry(0.54, 0.26, 0.07), carbonMat, -hl * 0.22, 0.56, s * (hw + 0.005));
+        addMesh(new THREE.BoxGeometry(0.11, 0.12, 0.02), yellowBadgeMat, hl * 0.42, 0.62, s * (hw + 0.01));
+      }
+
+      // ICONIC FERRARI RED-HEAD TWIN-TURBO V8 ENGINE visible inside the rear bay under smoked Lexan cover!
+      const redV8Mat = new THREE.MeshStandardMaterial({ color: 0xe11d25, metalness: 0.35, roughness: 0.32, emissive: 0x5c0609, emissiveIntensity: 0.3 });
+      for (const s of [-1, 1]) {
+        addMesh(new THREE.BoxGeometry(0.78, 0.11, 0.18), redV8Mat, -hl * 0.56, 0.81, s * 0.19, 0, 0, 0.12, { hideFromDriverEye: true });
+        addMesh(new THREE.BoxGeometry(0.66, 0.03, 0.05), chromeMat, -hl * 0.56, 0.87, s * 0.19, 0, 0, 0.12, { hideFromDriverEye: true });
+      }
+      addMesh(new THREE.BoxGeometry(0.95, 0.04, W * 0.50), clearEngineGlassMat, -hl * 0.58, 0.94, 0, 0, 0, 0.22, { hideFromDriverEye: true });
+
+      // Front carbon splitter, S-duct hood intake, yellow nose shield & swept L-headlights
+      addMesh(new THREE.BoxGeometry(0.36, 0.055, W * 0.96), carbonMat, hl * 0.88, 0.16, 0);
+      addMesh(new THREE.BoxGeometry(L * 0.62, 0.08, W + 0.04), carbonMat, -0.05, 0.18, 0);
+      addMesh(new THREE.BoxGeometry(0.32, 0.04, 0.46), carbonMat, hl * 0.72, 0.56, 0, 0, 0, -0.26);
+      addMesh(new THREE.BoxGeometry(0.085, 0.02, 0.065), yellowBadgeMat, hl * 0.91, 0.50, 0, 0, 0, -0.30);
+      addMesh(new THREE.BoxGeometry(0.06, 0.20, W * 0.84), grilleMat, hl * 0.97, 0.30, 0);
+      for (const s of [-1, 1]) {
+        addMesh(new THREE.BoxGeometry(0.42, 0.06, 0.14), headLightMat, hl * 0.78, 0.58, s * (hw - 0.19), 0, s * -0.18, -0.28);
+      }
+
+      // ICONIC FERRARI QUAD ROUND RUBY LED TAILLIGHTS (四圆尾灯!) + 4-Fin Carbon Diffuser + Twin Exhausts!
+      for (const s of [-1, 1]) {
+        for (const zOff of [0.54, 0.76]) {
+          addMesh(new THREE.TorusGeometry(0.075, 0.022, 10, 20), tailMat, -hl * 0.985, 0.66, s * (hw * zOff), 0, Math.PI * 0.5, 0, { isBrakeLight: true });
+          addMesh(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 14), darkTrimMat, -hl * 0.978, 0.66, s * (hw * zOff), 0, 0, Math.PI * 0.5);
+        }
+        addMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 14), chromeMat, -hl * 0.98, 0.30, s * 0.34, 0, 0, Math.PI * 0.5);
+      }
+      addMesh(new THREE.BoxGeometry(0.18, 0.22, W * 0.86), carbonMat, -hl * 0.94, 0.24, 0);
+    } else if (model === 'lambo') {
+      // Stealth-Fighter Origami Lamborghini Huracan / Aventador SVJ Wedge!
+      const lower = new THREE.Shape();
+      lower.moveTo(-hl * 0.98, 0.18);
+      lower.lineTo(hl * 0.97, 0.16);
+      lower.lineTo(hl * 1.01, 0.38);
+      lower.lineTo(hl * 0.76, 0.66);
+      lower.lineTo(hl * 0.32, 0.75);
+      lower.lineTo(-hl * 0.97, 0.80);
+      lower.lineTo(-hl * 0.98, 0.36);
+      lower.closePath();
+      extrudeCentered(lower, bodyW, 0.045, 0.035, paintMat);
+
+      // Sharp low stealth wedge cabin + slatted black rear engine louver deck
+      const cab = new THREE.Shape();
+      cab.moveTo(hl * 0.40, 0.73);
+      cab.lineTo(hl * 0.04, 1.16);
+      cab.lineTo(-hl * 0.30, 1.15);
+      cab.lineTo(-hl * 0.94, 0.80);
+      cab.closePath();
+      extrudeCentered(cab, bodyW * 0.76, 0.04, 0.025, glassMat, 0, { hideFromDriverEye: true });
+      addMesh(new THREE.BoxGeometry(L * 0.22, 0.045, bodyW * 0.72), paintMat, -hl * 0.10, 1.16, 0, 0, 0, -0.02, { hideFromDriverEye: true });
+      // Matte black hexagonal rear engine slats
+      for (let i = 0; i < 4; i++) {
+        addMesh(new THREE.BoxGeometry(0.16, 0.035, bodyW * 0.66), carbonMat, -hl * (0.42 + i * 0.13), 1.02 - i * 0.065, 0, 0, 0, 0.42, { hideFromDriverEye: true });
+      }
+      // Carbon front chin, angular side scoops & huge angular SVJ Carbon Rear Wing!
+      addMesh(new THREE.BoxGeometry(0.36, 0.05, W * 0.98), carbonMat, hl * 0.88, 0.15, 0);
+      addMesh(new THREE.BoxGeometry(L * 0.64, 0.08, W + 0.05), carbonMat, -0.04, 0.17, 0);
+      addMesh(new THREE.BoxGeometry(0.36, 0.045, W * 0.98), carbonMat, -hl * 0.88, 1.13, 0, 0, 0, 0.06);
+      for (const s of [-1, 1]) {
+        addMesh(new THREE.BoxGeometry(0.56, 0.24, 0.07), carbonMat, -hl * 0.18, 0.54, s * (hw + 0.006));
+        addMesh(new THREE.BoxGeometry(0.20, 0.35, 0.035), carbonMat, -hl * 0.86, 0.95, s * 0.34, 0, 0, -0.14);
+        addMesh(new THREE.BoxGeometry(0.44, 0.21, 0.03), carbonMat, -hl * 0.88, 1.12, s * (hw * 0.97));
+        // Sharp Y-signature LED Headlights & Taillights
+        addMesh(new THREE.BoxGeometry(0.38, 0.045, 0.15), drlMat, hl * 0.82, 0.60, s * (hw - 0.18), 0, s * -0.22, -0.34);
+        addMesh(new THREE.BoxGeometry(0.05, 0.065, 0.34), tailMat, -hl * 0.985, 0.66, s * (hw * 0.62), 0, 0, 0, { isBrakeLight: true });
+        addMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 6), chromeMat, -hl * 0.98, 0.44, s * 0.20, 0, 0, Math.PI * 0.5);
+      }
+      addMesh(new THREE.BoxGeometry(0.06, 0.22, W * 0.86), grilleMat, hl * 0.97, 0.28, 0);
+      addMesh(new THREE.BoxGeometry(0.16, 0.24, W * 0.84), carbonMat, -hl * 0.94, 0.26, 0);
+    } else if (model === 'rolls') {
+      // Regal Two-Tone Rolls-Royce Phantom: Satin Silver Sculpted Hood & Roof + Chrome Pantheon Waterfall Grille + SPIRIT OF ECSTASY!
+      const lower = new THREE.Shape();
+      lower.moveTo(-hl * 0.96, 0.22);
+      lower.lineTo(hl * 0.96, 0.22);
+      lower.lineTo(hl * 0.98, 0.80);
+      lower.lineTo(hl * 0.30, 0.86);
+      lower.lineTo(-hl * 0.88, 0.86);
+      lower.quadraticCurveTo(-hl * 0.98, 0.78, -hl * 0.98, 0.48);
+      lower.closePath();
+      extrudeCentered(lower, bodyW, 0.055, 0.04, paintMat);
+
+      // Bespoke Satin Brushed-Silver Sculpted Two-Tone Hood Cap (Gleaming smoothly out the windshield!)
+      const rrHood = new THREE.Shape();
+      rrHood.moveTo(hl * 0.24, 0.84);
+      rrHood.bezierCurveTo(hl * 0.56, 0.875, hl * 0.82, 0.855, hl * 0.96, 0.81);
+      rrHood.lineTo(hl * 0.96, 0.78);
+      rrHood.lineTo(hl * 0.24, 0.80);
+      rrHood.closePath();
+      extrudeCentered(rrHood, bodyW * 0.68, 0.06, 0.03, silverSatinMat);
+
+      // Commanding Formal Greenhouse + Silver Two-Tone Roof
+      const cab = new THREE.Shape();
+      cab.moveTo(hl * 0.28, 0.85);
+      cab.lineTo(hl * 0.06, 1.44);
+      cab.lineTo(-hl * 0.58, 1.44);
+      cab.lineTo(-hl * 0.80, 0.85);
+      cab.closePath();
+      extrudeCentered(cab, bodyW * 0.84, 0.055, 0.035, glassMat, 0, { hideFromDriverEye: true });
+      addMesh(new THREE.BoxGeometry(L * 0.36, 0.075, bodyW * 0.82), silverSatinMat, -hl * 0.26, 1.45, 0, 0, 0, 0, { hideFromDriverEye: true });
+
+      // ICONIC CHROME PANTHEON WATERFALL GRILLE (帕特农神庙中网) + SPIRIT OF ECSTASY (欢庆女神立标)!
+      addMesh(new THREE.BoxGeometry(0.08, 0.54, W * 0.44), grilleMat, hl * 0.975, 0.54, 0);
+      addMesh(new THREE.BoxGeometry(0.10, 0.055, W * 0.48), chromeMat, hl * 0.975, 0.825, 0);
+      // Sculpted 3D Chrome Spirit of Ecstasy Hood Ornament standing proudly on the nose tip!
+      addMesh(new THREE.CylinderGeometry(0.032, 0.042, 0.022, 12), chromeMat, hl * 0.955, 0.865, 0);
+      addMesh(new THREE.CylinderGeometry(0.011, 0.017, 0.105, 10), chromeMat, hl * 0.955, 0.925, 0, 0, 0, -0.16);
+      for (const s of [-1, 1]) {
+        addMesh(new THREE.BoxGeometry(0.08, 0.055, 0.012), chromeMat, hl * 0.935, 0.945, s * 0.024, s * 0.45, s * -0.35, 0.35);
+        // Crystal rectangular laser headlights + chrome side coachline + jeweled vertical taillights
+        addMesh(new THREE.BoxGeometry(0.06, 0.13, 0.30), headLightMat, hl * 0.975, 0.67, s * (hw - 0.26));
+        addMesh(new THREE.BoxGeometry(L * 0.84, 0.024, 0.015), chromeMat, 0, 0.81, s * (hw + 0.01));
+        addMesh(new THREE.BoxGeometry(0.06, 0.26, 0.16), tailMat, -hl * 0.985, 0.65, s * (hw - 0.18), 0, 0, 0, { isBrakeLight: true });
+        addMesh(new THREE.BoxGeometry(0.08, 0.07, 0.20), chromeMat, -hl * 0.975, 0.25, s * (hw * 0.58));
+      }
+    } else {
+      // Mercedes-AMG GT R: Long Muscular Front-Engine GT Coupe + Panamericana Vertical Chrome Grille!
+      const lower = new THREE.Shape();
+      lower.moveTo(-hl * 0.96, 0.20);
+      lower.lineTo(hl * 0.95, 0.18);
+      lower.quadraticCurveTo(hl * 1.01, 0.38, hl * 0.93, 0.62);
+      lower.bezierCurveTo(hl * 0.60, 0.78, hl * 0.28, 0.80, hl * 0.08, 0.82);
+      lower.lineTo(-hl * 0.90, 0.80);
+      lower.quadraticCurveTo(-hl * 0.99, 0.70, -hl * 0.98, 0.42);
+      lower.closePath();
+      extrudeCentered(lower, bodyW, 0.065, 0.05, paintMat);
+
+      const cab = new THREE.Shape();
+      cab.moveTo(hl * 0.14, 0.80);
+      cab.bezierCurveTo(-hl * 0.06, 1.24, -hl * 0.26, 1.28, -hl * 0.48, 1.22);
+      cab.bezierCurveTo(-hl * 0.72, 1.12, -hl * 0.86, 0.90, -hl * 0.94, 0.79);
+      cab.closePath();
+      extrudeCentered(cab, bodyW * 0.78, 0.065, 0.04, glassMat, 0, { hideFromDriverEye: true });
+      addMesh(new THREE.BoxGeometry(L * 0.24, 0.06, bodyW * 0.74), paintMat, -hl * 0.26, 1.24, 0, 0, 0, -0.06, { hideFromDriverEye: true });
+
+      addMesh(new THREE.BoxGeometry(0.07, 0.30, W * 0.54), grilleMat, hl * 0.965, 0.44, 0);
+      addMesh(new THREE.BoxGeometry(0.14, 0.05, W * 0.80), carbonMat, -hl * 0.93, 0.84, 0);
+      for (const s of [-1, 1]) {
+        addMesh(new THREE.BoxGeometry(0.32, 0.08, 0.18), headLightMat, hl * 0.82, 0.64, s * (hw - 0.18), 0, 0, -0.22);
+        addMesh(new THREE.BoxGeometry(0.05, 0.07, 0.44), tailMat, -hl * 0.985, 0.67, s * (hw * 0.64), 0, 0, 0, { isBrakeLight: true });
+        addMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.12, 12), chromeMat, -hl * 0.98, 0.25, s * 0.48, 0, 0, Math.PI * 0.5);
+        addMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.12, 12), chromeMat, -hl * 0.98, 0.25, s * 0.58, 0, 0, Math.PI * 0.5);
+      }
+      addMesh(new THREE.BoxGeometry(0.16, 0.20, W * 0.80), carbonMat, -hl * 0.94, 0.24, 0);
+    }
+
+    // Common Exterior Details: Sculpted Door Handles, Side Mirrors, Blue License Plates!
+    for (const s of [-1, 1]) {
+      // Aerodynamic external side mirror (hidden from player's own side-mirror cameras so it never blocks lens!)
+      addMesh(new THREE.BoxGeometry(0.16, 0.10, 0.17), paintMat, hl * 0.24, model === 'rolls' ? 0.94 : 0.84, s * (hw + 0.07), 0, 0, 0, { hideFromMirrors: isPlayer, hideFromDriverEye: isPlayer });
+      // Sleek chrome/satin flush door handle (crucial real-world parking reference cue in side mirrors!)
+      addMesh(new THREE.BoxGeometry(0.24, 0.045, 0.045), chromeMat, -hl * 0.12, model === 'rolls' ? 0.82 : 0.72, s * (hw + 0.015));
+      if (model === 'rolls') {
+        addMesh(new THREE.BoxGeometry(0.24, 0.045, 0.045), chromeMat, hl * 0.14, 0.82, s * (hw + 0.015));
+      }
+    }
+    // Rear license plate
+    addMesh(new THREE.BoxGeometry(0.03, 0.13, 0.44), plateMat, -hl * 0.985, 0.46, 0);
+
+    // 2. FOUR REAL 3D OVERSIZED FORGED SUPERCAR WHEELS + RECESSED WHEEL ARCHES + BRAKE CALIPERS!
+    const wheelR = model === 'rolls' ? 0.36 : 0.32;
+    const wheelW = 0.24;
+    const fAxle = isPlayer ? (CAR.WHEELBASE - CAR.CENTER_U) : L * 0.30;
+    const rAxle = isPlayer ? (-CAR.CENTER_U) : -L * 0.31;
+    const wTrack = hw - wheelW * 0.42 + 0.015;
+    const tireTex = (model === 'porsche' || model === 'lambo') ? tex.tireGold : tex.tire;
+    const rubberMat = new THREE.MeshStandardMaterial({ color: 0x15181e, roughness: 0.85, metalness: 0.05 });
+    const rimFaceMat = new THREE.MeshStandardMaterial({
+      map: tireTex,
+      transparent: true,
+      alphaTest: 0.35,
+      metalness: 0.65,
+      roughness: 0.24,
+    });
+    const tireCylGeo = new THREE.CylinderGeometry(wheelR, wheelR, wheelW, 22);
+    tireCylGeo.rotateX(Math.PI * 0.5);
+    const rimDiscGeo = new THREE.CircleGeometry(wheelR * 0.99, 24);
+
+    const frontWheels = [];
+    const allWheels = [];
+    for (const [ax, isFront] of [[fAxle, true], [rAxle, false]]) {
+      for (const s of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(ax, wheelR, s * wTrack);
+        const spinGrp = new THREE.Group();
+        const cyl = new THREE.Mesh(tireCylGeo, rubberMat);
+        cyl.castShadow = true;
+        spinGrp.add(cyl);
+        const outerFace = new THREE.Mesh(rimDiscGeo, rimFaceMat);
+        outerFace.position.z = s * (wheelW * 0.5 + 0.005);
+        if (s < 0) outerFace.rotation.y = Math.PI;
+        spinGrp.add(outerFace);
+        const innerFace = new THREE.Mesh(rimDiscGeo, rubberMat);
+        innerFace.position.z = -s * (wheelW * 0.5 + 0.004);
+        if (s > 0) innerFace.rotation.y = Math.PI;
+        spinGrp.add(innerFace);
+        pivot.add(spinGrp);
+        group.add(pivot);
+        if (isFront) frontWheels.push(pivot);
+        allWheels.push(spinGrp);
+      }
+    }
+
+    group.userData.frontWheels = frontWheels;
+    group.userData.allWheels = allWheels;
+    group.userData.brakeLights = group.children.filter(c => c.userData.isBrakeLight);
+    return group;
+  }
+
+  function clearThreeGroup(grp) {
+    while (grp.children.length) {
+      const ch = grp.children[grp.children.length - 1];
+      grp.remove(ch);
+      ch.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+    }
+  }
+
+  function rebuildThreePlayerCar() {
+    if (!three3D.ready) return;
+    const THREE = three3D.THREE;
+    if (three3D.playerCarGroup) {
+      three3D.scene.remove(three3D.playerCarGroup);
+      three3D.playerCarGroup.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+    }
+    const spec = getPlayerCarSpec();
+    const carGrp = createThreeSupercar(THREE, spec.id, spec.color, CAR.LENGTH, CAR.WIDTH, true);
+    three3D.playerCarGroup = carGrp;
+    three3D.playerCarModelId = spec.id;
+    three3D.playerBrakeLights = carGrp.userData.brakeLights || [];
+    three3D.playerFrontWheels = carGrp.userData.frontWheels || [];
+    three3D.playerAllWheels = carGrp.userData.allWheels || [];
+    three3D.scene.add(carGrp);
+  }
+
+  function rebuildThreeScene() {
+    if (!three3D.ready || !state.level) return;
+    const THREE = three3D.THREE;
+    const lvl = state.level;
+    const isGarage = lvl.env === 'garage';
+    const tex = three3D.textures;
+
+    clearThreeGroup(three3D.staticGroup);
+    clearThreeGroup(three3D.targetBayGroup);
+    for (const pl of three3D.garageLights) three3D.scene.remove(pl);
+    three3D.garageLights = [];
+
+    // Environment reflections, fog & lighting tuned per scene
+    three3D.scene.environment = isGarage ? three3D.envGarage : three3D.envOutdoor;
+    three3D.skyUniforms.uIsGarage.value = isGarage ? 1.0 : 0.0;
+    three3D.scene.fog = isGarage
+      ? new THREE.FogExp2(0x161d28, 0.022)
+      : new THREE.FogExp2(0xc4d4e4, 0.011);
+
+    const cx = lvl.arenaW * 0.5, cz = lvl.arenaH * 0.5;
+    if (isGarage) {
+      three3D.hemiLight.color.setHex(0xbcd4ea);
+      three3D.hemiLight.groundColor.setHex(0x28343a);
+      three3D.hemiLight.intensity = 1.05;
+      three3D.sunLight.color.setHex(0xeaf6ff);
+      three3D.sunLight.intensity = 1.15;
+      three3D.sunLight.position.set(cx + 3, 12, cz + 2);
+      three3D.sunLight.target.position.set(cx, 0, cz);
+      three3D.fillLight.intensity = 0.25;
+      // Overhead garage aisle point lights for glossy specular pools on epoxy & supercars!
+      for (let lx = 3.5; lx < lvl.arenaW - 1.5; lx += 6.0) {
+        const pl = new THREE.PointLight(0xe6f4ff, 11.0, 15.0, 1.55);
+        pl.position.set(lx, 2.95, cz);
+        three3D.scene.add(pl);
+        three3D.garageLights.push(pl);
+      }
+    } else {
+      three3D.hemiLight.color.setHex(0xc4dfff);
+      three3D.hemiLight.groundColor.setHex(0x524c46);
+      three3D.hemiLight.intensity = 1.05;
+      three3D.sunLight.color.setHex(0xfff4e0);
+      three3D.sunLight.intensity = 2.45;
+      three3D.sunLight.position.set(cx + 16, 26, cz - 12);
+      three3D.sunLight.target.position.set(cx, 0, cz);
+      three3D.fillLight.intensity = 0.55;
+    }
+
+    // 1. Ground Surface (Tiled Asphalt OR High-Gloss Clearcoat Garage Epoxy!)
+    const gW = lvl.arenaW + (isGarage ? 4 : 68);
+    const gH = lvl.arenaH + (isGarage ? 4 : 68);
+    const gTex = (isGarage ? tex.epoxy : tex.asphalt).clone();
+    gTex.needsUpdate = true;
+    gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping;
+    const tileM = isGarage ? 3.2 : 3.5;
+    gTex.repeat.set(gW / tileM, gH / tileM);
+    const groundMat = isGarage
+      ? new THREE.MeshPhysicalMaterial({ map: gTex, roughness: 0.22, metalness: 0.08, clearcoat: 0.85, clearcoatRoughness: 0.14, envMapIntensity: 1.25 })
+      : new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.82, metalness: 0.04 });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(gW, gH), groundMat);
+    ground.rotation.x = -Math.PI * 0.5;
+    ground.position.set(cx, 0, cz);
+    ground.receiveShadow = true;
+    three3D.staticGroup.add(ground);
+
+    // 2. Road Dashes & Neighbor Parking Bays
+    const paintStripeMat = new THREE.MeshStandardMaterial({
+      map: tex.roadPaint,
+      color: 0xe6ecf2,
+      roughness: 0.65,
+      transparent: true,
+      opacity: 0.84,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const yellowRoadMat = new THREE.MeshStandardMaterial({
+      map: tex.roadPaint,
+      color: 0xfacc15,
+      roughness: 0.62,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    if (lvl.roadLines) {
+      for (const rl of lvl.roadLines) {
+        for (let dx = 0.8; dx < lvl.arenaW - 1; dx += 3.2) {
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.14), yellowRoadMat);
+          m.rotation.x = -Math.PI * 0.5;
+          m.position.set(dx + 0.92, 0.008, rl.y);
+          m.receiveShadow = true;
+          three3D.staticGroup.add(m);
+        }
+      }
+    }
+    function buildBayLines(parent, bay, isTarget) {
+      const grp = new THREE.Group();
+      grp.position.set(bay.x, 0.01, bay.y);
+      grp.rotation.y = -bay.angle;
+      const hl = bay.length * 0.5, hw = bay.width * 0.5, lw = 0.13;
+      const lMat = isTarget ? three3D.targetBayLineMat : paintStripeMat;
+      const addStrip = (x, z, len, wid) => {
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(len, wid), lMat);
+        s.rotation.x = -Math.PI * 0.5;
+        s.position.set(x, 0.002, z);
+        s.receiveShadow = true;
+        grp.add(s);
+      };
+      addStrip(0, -hw, bay.length, lw);
+      addStrip(0, hw, bay.length, lw);
+      addStrip(-hl, 0, lw, bay.width);
+      if (isTarget || bay.bayType === 'parallel') addStrip(hl, 0, lw, bay.width);
+
+      if (isTarget) {
+        const fill = new THREE.Mesh(new THREE.PlaneGeometry(bay.length, bay.width), three3D.targetBayFillMat);
+        fill.rotation.x = -Math.PI * 0.5;
+        fill.position.set(0, 0, 0);
+        fill.receiveShadow = true;
+        grp.add(fill);
+        // Painted 'P' inside target bay
+        const addP = (x, z, len, wid) => {
+          const s = new THREE.Mesh(new THREE.PlaneGeometry(len, wid), three3D.targetBayPMat);
+          s.rotation.x = -Math.PI * 0.5;
+          s.position.set(x, 0.004, z);
+          grp.add(s);
+        };
+        addP(0, -0.35, 1.5, 0.20);
+        addP(0.65, 0.05, 0.20, 0.60);
+        addP(0.40, 0.28, 0.70, 0.20);
+        addP(0.12, 0.05, 0.20, 0.60);
+      }
+      parent.add(grp);
+    }
+
+    if (lvl.decoBays) {
+      for (const db of lvl.decoBays) buildBayLines(three3D.staticGroup, db, false);
+    }
+    three3D.targetBayFillMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.18, roughness: 0.85, depthWrite: false });
+    three3D.targetBayLineMat = new THREE.MeshStandardMaterial({ map: tex.roadPaint, color: 0xfacc15, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
+    three3D.targetBayPMat = new THREE.MeshStandardMaterial({ map: tex.roadPaint, color: 0xfef08a, transparent: true, opacity: 0.85, roughness: 0.55, depthWrite: false });
+    buildBayLines(three3D.targetBayGroup, lvl.target, true);
+
+    // 3. Environment Scenery (Garage ceiling/beams/lights OR Outdoor glass buildings/hedges/organic trees/street lamps)
+    if (isGarage) {
+      const ceilTex = tex.concrete.clone(); ceilTex.needsUpdate = true;
+      ceilTex.repeat.set(lvl.arenaW / 3.5, lvl.arenaH / 3.5);
+      const ceil = new THREE.Mesh(new THREE.PlaneGeometry(lvl.arenaW, lvl.arenaH), new THREE.MeshStandardMaterial({ map: ceilTex, color: 0x868e98, roughness: 0.9 }));
+      ceil.rotation.x = Math.PI * 0.5;
+      ceil.position.set(cx, 3.22, cz);
+      three3D.staticGroup.add(ceil);
+
+      const beamMat = new THREE.MeshStandardMaterial({ map: tex.concrete, color: 0x9aa2ac, roughness: 0.88 });
+      for (let bx = 2.0; bx < lvl.arenaW; bx += 5.5) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.36, lvl.arenaH), beamMat);
+        beam.position.set(bx, 3.04, cz);
+        three3D.staticGroup.add(beam);
+      }
+      // End garage walls with green safety dado stripe
+      for (const wx of [0, lvl.arenaW]) {
+        const wt = tex.garageWall.clone(); wt.needsUpdate = true; wt.repeat.set(lvl.arenaH / 3.2, 1);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.22, lvl.arenaH), new THREE.MeshStandardMaterial({ map: wt, roughness: 0.78 }));
+        wall.position.set(wx, 1.61, cz);
+        wall.receiveShadow = true;
+        three3D.staticGroup.add(wall);
+      }
+      // Glowing green EXIT sign
+      const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 1.85), new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.5 }));
+      exitSign.position.set(lvl.arenaW - 0.24, 2.58, cz);
+      three3D.staticGroup.add(exitSign);
+
+      // Glowing overhead fluorescent fixtures
+      const housingMat = new THREE.MeshStandardMaterial({ color: 0x3b4452, metalness: 0.4, roughness: 0.5 });
+      const tubeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xeaf7ff, emissiveIntensity: 2.2 });
+      const stripRows = lvl.arenaH > 13.5 ? [3.2, cz, lvl.arenaH - 3.2] : [cz];
+      for (const ry of stripRows) {
+        for (let lx = 3.0; lx < lvl.arenaW - 1.5; lx += 5.5) {
+          const hMesh = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.09, 0.26), housingMat);
+          hMesh.position.set(lx, 3.15, ry);
+          three3D.staticGroup.add(hMesh);
+          const tMesh = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.03, 0.18), tubeMat);
+          tMesh.position.set(lx, 3.095, ry);
+          three3D.staticGroup.add(tMesh);
+        }
+      }
+    } else {
+      // Multi-story architectural glass-facade buildings
+      const buildings = [
+        { x: lvl.arenaW + 16.5, y: 2.0,  l: 7.5, w: 9.0,  h: 9.4, c: 0xedece7 },
+        { x: lvl.arenaW + 19.5, y: 13.5, l: 8.5, w: 10.5, h: 7.6, c: 0xdce4ee },
+        { x: -16.5, y: 2.8,  l: 7.5, w: 9.5,  h: 8.8, c: 0xe8e6e0 },
+        { x: -18.5, y: 13.5, l: 8.0, w: 9.0,  h: 7.0, c: 0xd8e0eb },
+        { x: 5.5,   y: -15.0, l: 11.0, w: 6.5, h: 8.4, c: 0xf0eee9 },
+        { x: 18.5,  y: -16.2, l: 10.5, w: 6.5, h: 10.6, c: 0xdde5ef },
+        { x: 12.0,  y: lvl.arenaH + 15.5, l: 14.0, w: 6.5, h: 8.2, c: 0xe4e8ee },
+      ];
+      for (const b of buildings) {
+        const bt = tex.building.clone(); bt.needsUpdate = true;
+        bt.repeat.set(Math.max(1, Math.round(b.w / 4.5)), Math.max(1, Math.round(b.h / 4.5)));
+        const sideMat = new THREE.MeshStandardMaterial({ map: bt, color: b.c, roughness: 0.42, metalness: 0.25 });
+        const roofMat = new THREE.MeshStandardMaterial({ map: tex.concrete, color: 0x9aa2ab, roughness: 0.88 });
+        const bm = new THREE.Mesh(new THREE.BoxGeometry(b.l, b.h, b.w), [sideMat, sideMat, roofMat, roofMat, sideMat, sideMat]);
+        bm.position.set(b.x, b.h * 0.5, b.y);
+        three3D.staticGroup.add(bm);
+      }
+
+      // Manicured leafy hedges in granite planters
+      const curbPlanterMat = new THREE.MeshStandardMaterial({ map: tex.curb, roughness: 0.82 });
+      const foliageMat = new THREE.MeshStandardMaterial({ map: tex.foliage, roughness: 0.90 });
+      const hedges = [
+        [lvl.arenaW + 1.4, 3.5], [lvl.arenaW + 1.4, 11.5],
+        [-1.4, 3.5], [-1.4, 11.5],
+        [4.5, -1.6], [19.5, -1.6],
+      ];
+      for (const [hx, hy] of hedges) {
+        const isH = hy < 0;
+        const hL = isH ? 4.8 : 1.05, hW = isH ? 1.05 : 4.8;
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(hL + 0.18, 0.28, hW + 0.18), curbPlanterMat);
+        pl.position.set(hx, 0.14, hy);
+        pl.castShadow = pl.receiveShadow = true;
+        three3D.staticGroup.add(pl);
+        const bush = new THREE.Mesh(new THREE.BoxGeometry(hL, 0.78, hW), foliageMat);
+        bush.position.set(hx, 0.65, hy);
+        bush.castShadow = bush.receiveShadow = true;
+        three3D.staticGroup.add(bush);
+      }
+
+      // Organic rounded multi-sphere roadside trees!
+      const trunkMat = new THREE.MeshStandardMaterial({ map: tex.concrete, color: 0x6b4e38, roughness: 0.92 });
+      const trees = [
+        [lvl.arenaW + 3.2, 7.5], [-3.2, 7.5],
+        [12.0, -2.6], [2.5, lvl.arenaH + 2.2], [21.5, lvl.arenaH + 2.2],
+      ];
+      for (const [tx, ty] of trees) {
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.20, 2.0, 10), trunkMat);
+        tr.position.set(tx, 1.0, ty);
+        tr.castShadow = true;
+        three3D.staticGroup.add(tr);
+        for (const [ox, oy, oz, rad] of [[0, 2.6, 0, 1.35], [0.65, 2.35, 0.4, 0.95], [-0.55, 2.4, -0.35, 1.0], [0.1, 3.45, -0.1, 0.92]]) {
+          const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 2), foliageMat);
+          sp.position.set(tx + ox, oy, ty + oz);
+          sp.castShadow = true;
+          three3D.staticGroup.add(sp);
+        }
+      }
+
+      // Sleek metallic street lamps
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.72, roughness: 0.32 });
+      const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xffeeb5, emissiveIntensity: 1.8 });
+      const lamps = [[lvl.arenaW + 0.55, 0.8], [lvl.arenaW + 0.55, lvl.arenaH - 0.8], [0.5, -0.65], [12.0, -0.65]];
+      for (const [lx, ly] of lamps) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, 4.6, 10), poleMat);
+        pole.position.set(lx, 2.3, ly);
+        pole.castShadow = true;
+        three3D.staticGroup.add(pole);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.10, 0.24), poleMat);
+        head.position.set(lx, 4.6, ly);
+        if (ly < 0) head.rotation.y = Math.PI * 0.5;
+        three3D.staticGroup.add(head);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.18), bulbMat);
+        bulb.position.set(lx, 4.54, ly);
+        if (ly < 0) bulb.rotation.y = Math.PI * 0.5;
+        three3D.staticGroup.add(bulb);
+      }
+    }
+
+    // 4. Level Obstacles (Luxury Supercars, Cones, Hazard Pillars, Curbs, Walls, Rubber Stoppers)
+    for (let i = 0; i < lvl.obstacles.length; i++) {
+      const ob = lvl.obstacles[i];
+      if (ob.type === 'car') {
+        const carGrp = createThreeSupercar(THREE, inferCarModel(ob), ob.color, ob.length || 4.55, ob.width || 1.86, false);
+        carGrp.position.set(ob.x, 0, ob.y);
+        carGrp.rotation.y = -(ob.angle || 0);
+        three3D.staticGroup.add(carGrp);
+      } else if (ob.type === 'cone') {
+        const cg = new THREE.Group();
+        cg.position.set(ob.x, 0, ob.y);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.44), new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.85 }));
+        base.position.y = 0.03; base.castShadow = base.receiveShadow = true;
+        cg.add(base);
+        const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42 });
+        const whiteReflMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.28, roughness: 0.3 });
+        const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.21, 0.25, 16), orangeMat);
+        c1.position.y = 0.185; c1.castShadow = true; cg.add(c1);
+        const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.14, 0.19, 16), whiteReflMat);
+        c2.position.y = 0.405; c2.castShadow = true; cg.add(c2);
+        const c3 = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.095, 0.24, 16), orangeMat);
+        c3.position.y = 0.62; c3.castShadow = true; cg.add(c3);
+        three3D.staticGroup.add(cg);
+      } else if (ob.type === 'pillar') {
+        const h = ob.height || 3.22;
+        const hazTex = tex.hazard.clone(); hazTex.needsUpdate = true; hazTex.repeat.set(1, 1.3);
+        const pLow = new THREE.Mesh(new THREE.BoxGeometry(ob.length + 0.02, 1.18, ob.width + 0.02), new THREE.MeshStandardMaterial({ map: hazTex, roughness: 0.52 }));
+        pLow.position.set(ob.x, 0.59, ob.y); pLow.castShadow = pLow.receiveShadow = true;
+        three3D.staticGroup.add(pLow);
+        const conTex = tex.concrete.clone(); conTex.needsUpdate = true; conTex.repeat.set(1, 1.5);
+        const pHi = new THREE.Mesh(new THREE.BoxGeometry(ob.length, h - 1.18, ob.width), new THREE.MeshStandardMaterial({ map: conTex, roughness: 0.86 }));
+        pHi.position.set(ob.x, 1.18 + (h - 1.18) * 0.5, ob.y); pHi.castShadow = pHi.receiveShadow = true;
+        three3D.staticGroup.add(pHi);
+      } else if (ob.type === 'stopper') {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(ob.length, ob.height || 0.14, ob.width), new THREE.MeshStandardMaterial({ map: tex.stopper, roughness: 0.7 }));
+        st.position.set(ob.x, (ob.height || 0.14) * 0.5, ob.y);
+        st.rotation.y = -(ob.angle || 0);
+        st.castShadow = st.receiveShadow = true;
+        three3D.staticGroup.add(st);
+      } else if (ob.type === 'curb') {
+        const h = ob.height || 0.28;
+        const ct = tex.curb.clone(); ct.needsUpdate = true; ct.repeat.set(Math.max(1, ob.length / 1.6), 1);
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(ob.length, h, ob.width), new THREE.MeshStandardMaterial({ map: ct, roughness: 0.84 }));
+        curb.position.set(ob.x, h * 0.5, ob.y);
+        curb.rotation.y = -(ob.angle || 0);
+        curb.castShadow = curb.receiveShadow = true;
+        three3D.staticGroup.add(curb);
+      } else {
+        const h = ob.height || 1.6;
+        const wt = ((isGarage && h >= 2.2) ? tex.garageWall : tex.concrete).clone();
+        wt.needsUpdate = true;
+        wt.repeat.set(Math.max(1, ob.length / 3.2), 1);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(ob.length, h, ob.width), new THREE.MeshStandardMaterial({ map: wt, roughness: 0.82 }));
+        wall.position.set(ob.x, h * 0.5, ob.y);
+        wall.rotation.y = -(ob.angle || 0);
+        wall.castShadow = wall.receiveShadow = true;
+        three3D.staticGroup.add(wall);
+      }
+    }
+
+    // Build / refresh Player Supercar in scene
+    rebuildThreePlayerCar();
+    three3D.sceneDirty = false;
+  }
+
+  function updateThreeBackupRibbons() {
+    const THREE = three3D.THREE;
+    clearThreeGroup(three3D.backupRibbonGroup);
+    const { rx, ry, theta, steer } = state.car;
+    const maxSteps = 22, stepLen = 0.16, ribW = 0.045;
+    let sx = rx, sy = ry, st = theta;
+    const lPts = [], rPts = [];
+    for (let i = 0; i <= maxSteps; i++) {
+      const fx = Math.cos(st), fy = Math.sin(st), px = -fy, py = fx;
+      lPts.push({ x: sx + fx * CAR.REAR_U - px * CAR.HALF_W, y: sy + fy * CAR.REAR_U - py * CAR.HALF_W });
+      rPts.push({ x: sx + fx * CAR.REAR_U + px * CAR.HALF_W, y: sy + fy * CAR.REAR_U + py * CAR.HALF_W });
+      const dTheta = (-stepLen / CAR.WHEELBASE) * Math.tan(steer);
+      const mid = st + dTheta * 0.5;
+      sx -= stepLen * Math.cos(mid);
+      sy -= stepLen * Math.sin(mid);
+      st += dTheta;
+    }
+    const mats = {
+      red: new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
+      amber: new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.90, side: THREE.DoubleSide }),
+      green: new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
+    };
+    const addSeg = (a, b, w, mat) => {
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 1e-4) return;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(len + 0.01, w * 2), mat);
+      m.rotation.x = -Math.PI * 0.5;
+      m.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
+      m.position.set((a.x + b.x) * 0.5, 0.032, (a.y + b.y) * 0.5);
+      three3D.backupRibbonGroup.add(m);
+    };
+    for (let i = 0; i < maxSteps; i++) {
+      const dist = i * stepLen;
+      const mat = dist < 0.72 ? mats.red : (dist < 1.65 ? mats.amber : mats.green);
+      addSeg(lPts[i], lPts[i + 1], ribW, mat);
+      addSeg(rPts[i], rPts[i + 1], ribW, mat);
+      if (i === 4 || i === 10 || i === 18) addSeg(lPts[i], rPts[i], ribW * 0.7, mat);
+    }
+  }
+
+  function renderThree3DScene(targetCtx, x0, y0, W, H, cam, opts = {}) {
+    if (!three3D.ready) return false;
+    if (three3D.sceneDirty) rebuildThreeScene();
+    if (three3D.playerCarModelId !== state.playerCarId) rebuildThreePlayerCar();
+
+    const THREE = three3D.THREE;
+    const renderer = three3D.renderer;
+    const glC = renderer.domElement;
+    if (glC.width < W || glC.height < H) {
+      renderer.setSize(Math.max(glC.width, W), Math.max(glC.height, H), false);
+    }
+
+    // Sync sky dome position & drifting clouds
+    three3D.skyMesh.position.set(cam.x, cam.z, cam.y);
+    three3D.skyUniforms.uTime.value = performance.now() * 0.001;
+
+    // Sync target bay alignment glow color
+    const al = state.alignment;
+    if (al.inside && al.angleOk) {
+      three3D.targetBayFillMat.color.setHex(0x22c55e);
+      three3D.targetBayFillMat.opacity = 0.34;
+      three3D.targetBayLineMat.color.setHex(0x4ade80);
+      three3D.targetBayPMat.color.setHex(0x86efac);
+    } else if (al.wrongDirection) {
+      three3D.targetBayFillMat.color.setHex(0xef4444);
+      three3D.targetBayFillMat.opacity = 0.28;
+      three3D.targetBayLineMat.color.setHex(0xf87171);
+      three3D.targetBayPMat.color.setHex(0xfca5a5);
+    } else {
+      three3D.targetBayFillMat.color.setHex(0xf59e0b);
+      three3D.targetBayFillMat.opacity = 0.18;
+      three3D.targetBayLineMat.color.setHex(0xfacc15);
+      three3D.targetBayPMat.color.setHex(0xfef08a);
+    }
+
+    // Sync player's actual 3D Supercar pose, wheel steering, spin & brake glow!
+    const pCar = three3D.playerCarGroup;
+    if (pCar) {
+      const center = carCenterFromRear(state.car.rx, state.car.ry, state.car.theta);
+      pCar.position.set(center.x, 0, center.y);
+      pCar.rotation.y = -state.car.theta;
+      for (const fw of three3D.playerFrontWheels) fw.rotation.y = -state.car.steer;
+      for (const aw of three3D.playerAllWheels) aw.rotation.z = -three3D.wheelSpinAngle;
+      for (const bl of three3D.playerBrakeLights) {
+        if (bl.material) bl.material.emissiveIntensity = state.car.braking ? 3.2 : 1.05;
+      }
+
+      // Visibility rules per camera so driver sees real 3D hood & mirrors see real 3D flank!
+      if (opts.isDriverEye) {
+        pCar.visible = true;
+        pCar.traverse(o => {
+          if (o.userData.hideFromDriverEye) o.visible = false;
+          else if (o.userData.hideFromMirrors) o.visible = false;
+        });
+      } else if (opts.ownBodySide) {
+        pCar.visible = true;
+        pCar.traverse(o => {
+          if (o.userData.hideFromDriverEye) o.visible = true;
+          if (o.userData.hideFromMirrors) o.visible = false;
+        });
+      } else {
+        // Center interior rearview mirror & rear bumper backup camera: hide own car body
+        pCar.visible = false;
+      }
+    }
+
+    // Curved 3D backup camera trajectory ribbons
+    if (opts.backupGuides) {
+      three3D.backupRibbonGroup.visible = true;
+      updateThreeBackupRibbons();
+    } else {
+      three3D.backupRibbonGroup.visible = false;
+    }
+
+    // Configure exact PerspectiveCamera matching horizontal FOV!
+    const focal = opts.focalOverride || ((W * 0.5) / Math.tan(cam.fovRad * 0.5));
+    const vFovDeg = 2 * Math.atan((H * 0.5) / focal) * 180 / Math.PI;
+    const camera = three3D.camera;
+    camera.fov = vFovDeg;
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+
+    camera.position.set(cam.x, cam.z, cam.y);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(
+      cam.x + cam.cfx * cam.cosP,
+      cam.z + cam.sinP,
+      cam.y + cam.cfy * cam.cosP
+    );
+
+    // Render into exact viewport subregion at bottom-left of shared renderer canvas
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, W, H);
+    renderer.setScissor(0, 0, W, H);
+    renderer.render(three3D.scene, camera);
+    renderer.setScissorTest(false);
+
+    // Blit onto target 2D canvas (flip horizontally for real mirror optics with zero winding glitches!)
+    targetCtx.save();
+    targetCtx.translate(x0, y0);
+    if (cam.mirrorX) {
+      targetCtx.save();
+      targetCtx.translate(W, 0);
+      targetCtx.scale(-1, 1);
+      targetCtx.drawImage(glC, 0, glC.height - H, W, H, 0, 0, W, H);
+      targetCtx.restore();
+    } else {
+      targetCtx.drawImage(glC, 0, glC.height - H, W, H, 0, 0, W, H);
+    }
+
+    // Crisp 2D rearview mirror frame & subtle anti-glare mirror glass sheen
+    if (opts.rearWindowFrame) {
+      targetCtx.fillStyle = 'rgba(8, 12, 18, 0.78)';
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, 0); targetCtx.lineTo(W * 0.085, 0); targetCtx.lineTo(W * 0.035, H); targetCtx.lineTo(0, H);
+      targetCtx.closePath(); targetCtx.fill();
+      targetCtx.beginPath();
+      targetCtx.moveTo(W, 0); targetCtx.lineTo(W * 0.915, 0); targetCtx.lineTo(W * 0.965, H); targetCtx.lineTo(W, H);
+      targetCtx.closePath(); targetCtx.fill();
+      targetCtx.strokeStyle = 'rgba(210, 130, 80, 0.13)';
+      targetCtx.lineWidth = Math.max(1, H * 0.009);
+      for (let ry = 0.22; ry <= 0.78; ry += 0.14) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(W * 0.07, H * ry);
+        targetCtx.lineTo(W * 0.93, H * ry);
+        targetCtx.stroke();
+      }
+      targetCtx.fillStyle = '#0c121b';
+      targetCtx.fillRect(0, H * 0.87, W, H * 0.13);
+      if (state.car.braking) {
+        targetCtx.fillStyle = 'rgba(239, 68, 68, 0.94)';
+        targetCtx.fillRect(W * 0.44, H * 0.88, W * 0.12, H * 0.045);
+      }
+    }
+    if (opts.mirrorGlass) {
+      const sheen = targetCtx.createLinearGradient(0, 0, W, H);
+      sheen.addColorStop(0, 'rgba(220,238,255,0.08)');
+      sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+      sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
+      targetCtx.fillStyle = sheen;
+      targetCtx.fillRect(0, 0, W, H);
+    }
+    targetCtx.restore();
+    return true;
+  }
+
   /* Core 3D Scene Renderer into any viewport rect (x0, y0, W, H) */
   function render3DScene(ctx, x0, y0, W, H, cam, opts = {}) {
     if (W < 4 || H < 4) return;
+    if (renderThree3DScene(ctx, x0, y0, W, H, cam, opts)) return;
     if (renderWebGL3DScene(ctx, x0, y0, W, H, cam, opts)) return;
     ctx.save();
     ctx.translate(x0, y0);
@@ -7673,7 +9318,7 @@
     const [ex, ey] = carWorld(1.34, -0.34);
     const camYaw = theta + (headYaw * Math.PI / 180);
     const cam = makeCamera(ex, ey, 1.24, camYaw, -8.5 * Math.PI / 180, fovDeg, false);
-    render3DScene(ctx, 0, 0, W, H, cam, {});
+    render3DScene(ctx, 0, 0, W, H, cam, { isDriverEye: true });
 
     function wrap180(d) {
       return ((d + 180) % 360 + 360) % 360 - 180;
@@ -7720,7 +9365,7 @@
       visiblePolys.push({ p, xL, xR, tlX, tlY, trX, trY, brX, brY, blX, blY });
     }
 
-    // 2. Sculpted Metallic Car Hood + Cowl + Jointed Wiper Blades (anchored cleanly inside front windshield!)
+    // 2. Sculpted Metallic Supercar Hood (Fallback 2D when Three.js is loading/offline) + Cowl + Wipers
     const pats = get2DPatterns(ctx);
     const frontPoly = visiblePolys.find(v => v.p.id === 'front');
     if (frontPoly) {
@@ -7733,40 +9378,55 @@
       ctx.closePath();
       ctx.clip();
 
-      // Glossy metallic clearcoat blue hood with sky sheen reflection
-      const isGarage = state.level.env === 'garage';
-      const hoodGrad = ctx.createLinearGradient(0, H * 0.69, 0, H * 0.85);
-      hoodGrad.addColorStop(0, isGarage ? '#3b64b8' : '#6096f8');
-      hoodGrad.addColorStop(0.18, '#2458d4');
-      hoodGrad.addColorStop(0.58, '#1a42ad');
-      hoodGrad.addColorStop(1, '#122b72');
-      ctx.fillStyle = hoodGrad;
-      ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.04, H * 0.835);
-      ctx.quadraticCurveTo(fL + fW * 0.25, H * 0.712, fMid, H * 0.702);
-      ctx.quadraticCurveTo(fR - fW * 0.25, H * 0.712, fR - fW * 0.04, H * 0.835);
-      ctx.lineTo(fR, H);
-      ctx.lineTo(fL, H);
-      ctx.closePath();
-      ctx.fill();
+      if (!three3D.ready) {
+        // Glossy metallic clearcoat hood tinted to current supercar (replaced by real 3D Three.js hood once loaded!)
+        const isGarage = state.level.env === 'garage';
+        const pSpec = getPlayerCarSpec();
+        const hoodBase = pSpec.id === 'rolls' ? '#cbd5e1' : pSpec.color;
+        const hoodGrad = ctx.createLinearGradient(0, H * 0.69, 0, H * 0.85);
+        hoodGrad.addColorStop(0, shadeHex(hoodBase, isGarage ? 1.05 : 1.25));
+        hoodGrad.addColorStop(0.22, shadeHex(hoodBase, 1.0));
+        hoodGrad.addColorStop(0.60, shadeHex(hoodBase, 0.78));
+        hoodGrad.addColorStop(1, shadeHex(hoodBase, 0.52));
+        ctx.fillStyle = hoodGrad;
+        ctx.beginPath();
+        ctx.moveTo(fL + fW * 0.04, H * 0.835);
+        ctx.quadraticCurveTo(fL + fW * 0.25, H * 0.712, fMid, H * 0.702);
+        ctx.quadraticCurveTo(fR - fW * 0.25, H * 0.712, fR - fW * 0.04, H * 0.835);
+        ctx.lineTo(fR, H);
+        ctx.lineTo(fL, H);
+        ctx.closePath();
+        ctx.fill();
 
-      // Subtle glossy sky reflection ribbon across hood curvature
-      const sheenG = ctx.createLinearGradient(fL, H * 0.70, fR, H * 0.79);
-      sheenG.addColorStop(0.1, 'rgba(255,255,255,0)');
-      sheenG.addColorStop(0.35, isGarage ? 'rgba(200,230,255,0.14)' : 'rgba(225,242,255,0.28)');
-      sheenG.addColorStop(0.52, 'rgba(255,255,255,0.04)');
-      sheenG.addColorStop(0.75, isGarage ? 'rgba(180,220,255,0.10)' : 'rgba(215,235,255,0.20)');
-      sheenG.addColorStop(0.95, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sheenG;
-      ctx.fill();
+        const sheenG = ctx.createLinearGradient(fL, H * 0.70, fR, H * 0.79);
+        sheenG.addColorStop(0.1, 'rgba(255,255,255,0)');
+        sheenG.addColorStop(0.35, isGarage ? 'rgba(220,240,255,0.16)' : 'rgba(240,248,255,0.32)');
+        sheenG.addColorStop(0.52, 'rgba(255,255,255,0.05)');
+        sheenG.addColorStop(0.75, isGarage ? 'rgba(200,230,255,0.12)' : 'rgba(225,240,255,0.22)');
+        sheenG.addColorStop(0.95, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sheenG;
+        ctx.fill();
 
-      // Sculpted twin hood power-dome creases
-      ctx.strokeStyle = 'rgba(191, 219, 254, 0.48)';
-      ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.21, H * 0.818); ctx.lineTo(fL + fW * 0.315, H * 0.720);
-      ctx.moveTo(fR - fW * 0.21, H * 0.818); ctx.lineTo(fR - fW * 0.315, H * 0.720);
-      ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
+        ctx.beginPath();
+        ctx.moveTo(fL + fW * 0.21, H * 0.818); ctx.lineTo(fL + fW * 0.315, H * 0.720);
+        ctx.moveTo(fR - fW * 0.21, H * 0.818); ctx.lineTo(fR - fW * 0.315, H * 0.720);
+        ctx.stroke();
+
+        if (pSpec.id === 'rolls') {
+          // Chrome Spirit of Ecstasy ornament silhouette on nose tip
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(fMid, H * 0.672);
+          ctx.lineTo(fMid - 6 * dpr, H * 0.692);
+          ctx.lineTo(fMid - 2 * dpr, H * 0.706);
+          ctx.lineTo(fMid + 2 * dpr, H * 0.706);
+          ctx.lineTo(fMid + 6 * dpr, H * 0.692);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
 
       // Dark cowl plastic louver strip at base of windshield
       ctx.fillStyle = '#0a0e14';
@@ -8047,26 +9707,29 @@
     };
   }
 
-  function drawCar2D(ctx, cx, cy, length, width, angle, color, isPlayer = false, steer = 0) {
+  function drawCar2D(ctx, cx, cy, length, width, angle, color, isPlayer = false, steer = 0, model = 'porsche') {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(angle);
 
+    const hl = length * 0.5;
+    const hw = width * 0.5;
+
     // Realistic layered contact AO shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
     ctx.beginPath();
-    ctx.roundRect(-length * 0.5 - 0.10, -width * 0.5 - 0.08, length + 0.28, width + 0.26, 0.42);
+    ctx.roundRect(-hl - 0.10, -hw - 0.08, length + 0.28, width + 0.26, 0.42);
     ctx.fill();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
-    ctx.roundRect(-length * 0.5 + 0.06, -width * 0.5 + 0.08, length + 0.02, width + 0.02, 0.34);
+    ctx.roundRect(-hl + 0.06, -hw + 0.08, length + 0.02, width + 0.02, 0.34);
     ctx.fill();
 
     // 4 wheels (front wheels visibly turn for player car!)
     const wheelL = 0.68, wheelW = 0.22;
     const frontX = isPlayer ? (CAR.WHEELBASE - CAR.CENTER_U) : length * 0.30;
     const rearX  = isPlayer ? (-CAR.CENTER_U) : -length * 0.31;
-    const trackY = width * 0.5 - 0.06;
+    const trackY = hw - 0.06;
 
     const wheels = [
       { x: frontX, y: -trackY, a: steer },
@@ -8085,79 +9748,198 @@
       ctx.restore();
     }
 
-    // Main car body
-    const bodyGrad = ctx.createLinearGradient(-length * 0.5, 0, length * 0.5, 0);
-    bodyGrad.addColorStop(0, shadeHex(color, 0.85));
+    // Main sculpted supercar body
+    const bodyGrad = ctx.createLinearGradient(-hl, 0, hl, 0);
+    bodyGrad.addColorStop(0, shadeHex(color, 0.84));
     bodyGrad.addColorStop(0.55, color);
-    bodyGrad.addColorStop(1, shadeHex(color, 1.08));
+    bodyGrad.addColorStop(1, shadeHex(color, 1.10));
     ctx.fillStyle = bodyGrad;
-    ctx.strokeStyle = isPlayer ? '#93c5fd' : 'rgba(15,23,42,0.7)';
-    ctx.lineWidth = isPlayer ? 0.06 : 0.04;
+    ctx.strokeStyle = isPlayer ? '#38bdf8' : 'rgba(15,23,42,0.75)';
+    ctx.lineWidth = isPlayer ? 0.065 : 0.04;
     ctx.beginPath();
-    ctx.roundRect(-length * 0.5, -width * 0.5, length, width, 0.32);
+    const bodyRadius = model === 'rolls' ? 0.16 : (model === 'lambo' ? 0.14 : 0.36);
+    ctx.roundRect(-hl, -hw, length, width, bodyRadius);
     ctx.fill();
     ctx.stroke();
+
+    // Front carbon splitter for supercars
+    if (model === 'porsche' || model === 'ferrari' || model === 'lambo') {
+      ctx.fillStyle = '#141820';
+      ctx.fillRect(hl - 0.09, -hw * 0.88, 0.09, width * 0.88);
+    }
 
     // Side mirrors
-    ctx.fillStyle = shadeHex(color, 1.1);
-    const mirrorX = length * 0.15;
+    ctx.fillStyle = shadeHex(color, 1.12);
+    const mirrorX = length * 0.14;
     ctx.beginPath();
-    ctx.roundRect(mirrorX - 0.09, -width * 0.5 - 0.14, 0.18, 0.16, 0.04);
-    ctx.roundRect(mirrorX - 0.09,  width * 0.5 - 0.02, 0.18, 0.16, 0.04);
+    ctx.roundRect(mirrorX - 0.09, -hw - 0.14, 0.18, 0.16, 0.04);
+    ctx.roundRect(mirrorX - 0.09,  hw - 0.02, 0.18, 0.16, 0.04);
     ctx.fill();
 
-    // Windshield & Rear Window with glossy sky sheen reflection
+    // Brand-Specific Top-Down Silhouette & Iconic Details!
     const glassGrad = ctx.createLinearGradient(-length * 0.32, -width * 0.39, length * 0.26, width * 0.39);
     glassGrad.addColorStop(0, '#0b121e');
-    glassGrad.addColorStop(0.42, '#243a54');
-    glassGrad.addColorStop(0.55, '#111b2a');
+    glassGrad.addColorStop(0.42, '#284260');
+    glassGrad.addColorStop(0.58, '#111b2a');
     glassGrad.addColorStop(1, '#1e3046');
-    ctx.fillStyle = glassGrad;
-    ctx.beginPath();
-    ctx.roundRect(-length * 0.32, -width * 0.39, length * 0.58, width * 0.78, 0.22);
-    ctx.fill();
 
-    // Metallic sculpted roof panel + panoramic sunroof + hood crease highlights
-    const roofGrad = ctx.createLinearGradient(0, -width * 0.34, 0, width * 0.34);
-    roofGrad.addColorStop(0, shadeHex(color, 1.16));
-    roofGrad.addColorStop(0.45, shadeHex(color, 1.04));
-    roofGrad.addColorStop(1, shadeHex(color, 0.88));
-    ctx.fillStyle = roofGrad;
-    ctx.beginPath();
-    ctx.roundRect(-length * 0.19, -width * 0.34, length * 0.31, width * 0.68, 0.14);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(15, 23, 38, 0.62)';
-    ctx.beginPath();
-    ctx.roundRect(-length * 0.11, -width * 0.24, length * 0.19, width * 0.48, 0.08);
-    ctx.fill();
+    if (model === 'rolls') {
+      // Bespoke Satin Brushed-Silver Two-Tone Hood + Formal Greenhouse + Chrome Pantheon Bar & Spirit of Ecstasy!
+      const silverHood = ctx.createLinearGradient(0, -hw * 0.72, 0, hw * 0.72);
+      silverHood.addColorStop(0, '#94a3b8');
+      silverHood.addColorStop(0.45, '#e2e8f0');
+      silverHood.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = silverHood;
+      ctx.beginPath();
+      ctx.roundRect(length * 0.12, -width * 0.38, length * 0.36, width * 0.76, 0.08);
+      ctx.fill();
+
+      ctx.fillStyle = glassGrad;
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.36, -width * 0.40, length * 0.54, width * 0.80, 0.12);
+      ctx.fill();
+
+      ctx.fillStyle = silverHood;
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.28, -width * 0.36, length * 0.34, width * 0.72, 0.08);
+      ctx.fill();
+
+      // Chrome Pantheon grille edge + Spirit of Ecstasy ornament at nose tip
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(hl - 0.06, -width * 0.22, 0.06, width * 0.44);
+      ctx.beginPath();
+      ctx.arc(hl - 0.09, 0, 0.055, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (model === 'ferrari') {
+      // Cab-forward greenhouse + transparent Lexan rear glass showing twin RED V8 valve covers!
+      ctx.fillStyle = glassGrad;
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.14, -width * 0.38, length * 0.42, width * 0.76, 0.22);
+      ctx.fill();
+      ctx.fillStyle = shadeHex(color, 1.08);
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.08, -width * 0.33, length * 0.22, width * 0.66, 0.12);
+      ctx.fill();
+
+      // Rear transparent engine bay + iconic twin red V8 heads
+      ctx.fillStyle = '#0c1118';
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.42, -width * 0.25, length * 0.28, width * 0.50, 0.06);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-length * 0.39, -width * 0.18, length * 0.22, width * 0.12);
+      ctx.fillRect(-length * 0.39,  width * 0.06, length * 0.22, width * 0.12);
+
+      // Front S-duct carbon vent + Yellow Scuderia nose badge
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(length * 0.30, -width * 0.14, 0.24, width * 0.28);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(hl - 0.18, -0.05, 0.09, 0.10);
+    } else if (model === 'lambo') {
+      // Sharp stealth origami greenhouse + matte black rear engine louver slats + SVJ Carbon Wing!
+      ctx.fillStyle = glassGrad;
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.16, -width * 0.38, length * 0.46, width * 0.76, 0.10);
+      ctx.fill();
+      ctx.fillStyle = shadeHex(color, 1.06);
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.10, -width * 0.32, length * 0.20, width * 0.64, 0.06);
+      ctx.fill();
+      // Black slatted engine cover
+      ctx.fillStyle = '#11161f';
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(-length * (0.22 + i * 0.065), -width * 0.30, 0.14, width * 0.60);
+      }
+      // Huge angular carbon SVJ Rear Wing
+      ctx.fillStyle = '#141922';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 0.03;
+      ctx.fillRect(-hl + 0.02, -hw * 0.98, 0.34, width * 0.98);
+      ctx.strokeRect(-hl + 0.02, -hw * 0.98, 0.34, width * 0.98);
+    } else if (model === 'porsche') {
+      // Iconic 911 teardrop fastback greenhouse + NACA carbon hood vents + Carbon GT3 RS Rear Wing!
+      ctx.fillStyle = glassGrad;
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.35, -width * 0.38, length * 0.59, width * 0.76, 0.26);
+      ctx.fill();
+      const roofGrad = ctx.createLinearGradient(0, -width * 0.33, 0, width * 0.33);
+      roofGrad.addColorStop(0, shadeHex(color, 1.18));
+      roofGrad.addColorStop(0.5, shadeHex(color, 1.02));
+      roofGrad.addColorStop(1, shadeHex(color, 0.86));
+      ctx.fillStyle = roofGrad;
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.18, -width * 0.33, length * 0.29, width * 0.66, 0.16);
+      ctx.fill();
+      // Carbon NACA hood vents + golden Porsche crest
+      ctx.fillStyle = '#11161f';
+      ctx.fillRect(length * 0.28, -width * 0.20, 0.28, 0.12);
+      ctx.fillRect(length * 0.28,  width * 0.08, 0.28, 0.12);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(hl - 0.20, -0.045, 0.08, 0.09);
+      // Carbon GT3 Swan-Neck Wing
+      ctx.fillStyle = '#11161f';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 0.03;
+      ctx.fillRect(-hl + 0.03, -hw * 0.96, 0.30, width * 0.96);
+      ctx.strokeRect(-hl + 0.03, -hw * 0.96, 0.30, width * 0.96);
+    } else {
+      // Mercedes-AMG GT: Long front-engine hood + rearward fastback cabin + carbon lip spoiler
+      ctx.fillStyle = glassGrad;
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.36, -width * 0.38, length * 0.46, width * 0.76, 0.20);
+      ctx.fill();
+      ctx.fillStyle = shadeHex(color, 1.08);
+      ctx.beginPath();
+      ctx.roundRect(-length * 0.24, -width * 0.33, length * 0.24, width * 0.66, 0.12);
+      ctx.fill();
+      ctx.fillStyle = '#141922';
+      ctx.fillRect(-hl + 0.04, -hw * 0.82, 0.12, width * 0.82);
+    }
 
     // Subtle specular hood highlight creases
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
     ctx.lineWidth = 0.035;
     ctx.beginPath();
-    ctx.moveTo(length * 0.27, -width * 0.26); ctx.lineTo(length * 0.45, -width * 0.20);
-    ctx.moveTo(length * 0.27,  width * 0.26); ctx.lineTo(length * 0.45,  width * 0.20);
+    ctx.moveTo(length * 0.24, -width * 0.28); ctx.lineTo(length * 0.45, -width * 0.22);
+    ctx.moveTo(length * 0.24,  width * 0.28); ctx.lineTo(length * 0.45,  width * 0.22);
     ctx.stroke();
 
-    // Headlights
+    // Headlights (round ovals for Porsche, sleek strips for others)
     ctx.fillStyle = isPlayer ? '#fef9c3' : '#fef3c7';
-    ctx.fillRect(length * 0.5 - 0.14, -width * 0.38, 0.12, 0.30);
-    ctx.fillRect(length * 0.5 - 0.14,  width * 0.08, 0.12, 0.30);
+    if (model === 'porsche') {
+      ctx.beginPath();
+      ctx.ellipse(hl - 0.18, -width * 0.32, 0.14, 0.10, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(hl - 0.18,  width * 0.32, 0.14, 0.10,  0.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillRect(hl - 0.15, -width * 0.38, 0.13, 0.28);
+      ctx.fillRect(hl - 0.15,  width * 0.10, 0.13, 0.28);
+    }
 
-    // Taillights (+ bright brake/reverse indicators for player!)
+    // Taillights (+ full-width Porsche lightbar / Ferrari quad-dots / bright brake & reverse!)
     const brakeOn = isPlayer && state.car.braking;
     ctx.fillStyle = brakeOn ? '#ff2d2d' : '#dc2626';
-    ctx.fillRect(-length * 0.5 + 0.02, -width * 0.38, 0.11, 0.28);
-    ctx.fillRect(-length * 0.5 + 0.02,  width * 0.10, 0.11, 0.28);
+    if (model === 'porsche') {
+      ctx.fillRect(-hl + 0.01, -width * 0.42, 0.08, width * 0.84);
+    } else if (model === 'ferrari') {
+      for (const yy of [-0.36, -0.22, 0.22, 0.36]) {
+        ctx.beginPath();
+        ctx.arc(-hl + 0.06, width * yy, 0.06, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillRect(-hl + 0.02, -width * 0.38, 0.11, 0.28);
+      ctx.fillRect(-hl + 0.02,  width * 0.10, 0.11, 0.28);
+    }
 
     if (isPlayer && state.car.gear === 'R') {
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-length * 0.5 + 0.02, -width * 0.12, 0.09, 0.24);
+      ctx.fillRect(-hl + 0.02, -width * 0.12, 0.09, 0.24);
     }
 
     // Subtle direction arrow on roof for player car
     if (isPlayer) {
-      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
       ctx.beginPath();
       ctx.moveTo(0.28, 0);
       ctx.lineTo(-0.08, -0.2);
@@ -8478,7 +10260,7 @@
     for (let i = 0; i < lvl.obstacles.length; i++) {
       const ob = lvl.obstacles[i];
       if (ob.type === 'car') {
-        drawCar2D(ctx, ob.x, ob.y, ob.length, ob.width, ob.angle || 0, ob.color || '#94a3b8', false, 0);
+        drawCar2D(ctx, ob.x, ob.y, ob.length, ob.width, ob.angle || 0, ob.color || '#94a3b8', false, 0, inferCarModel(ob));
       } else if (ob.type === 'cone') {
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(ob.x - 0.22, ob.y - 0.22, 0.44, 0.44);
@@ -8577,7 +10359,8 @@
       ? { x: lvl.player.x, y: lvl.player.y, angle: lvl.player.angle }
       : { ...carCenterFromRear(state.car.rx, state.car.ry, state.car.theta), angle: state.car.theta };
 
-    drawCar2D(ctx, playerPose.x, playerPose.y, CAR.LENGTH, CAR.WIDTH, playerPose.angle, '#2563eb', true, state.editorActive ? 0 : state.car.steer);
+    const pSpec = getPlayerCarSpec();
+    drawCar2D(ctx, playerPose.x, playerPose.y, CAR.LENGTH, CAR.WIDTH, playerPose.angle, pSpec.color, true, state.editorActive ? 0 : state.car.steer, pSpec.id);
 
     // Editor selection highlight & rotation handle
     if (state.editorActive && state.editor.selected) {
@@ -8790,7 +10573,7 @@
       state.editor.dragging = { mode: 'move', offsetX: 0, offsetY: 0 };
     } else if (tool === 'car') {
       const idx = state.level.obstacles.length;
-      state.level.obstacles.push(makeObstacleCar(px, py, 0, state.editor.carColor));
+      state.level.obstacles.push(makeObstacleCar(px, py, 0, state.editor.carColor, 4.55, 1.86, state.editor.carModel || 'ferrari'));
       customLevel.obstacles = JSON.parse(JSON.stringify(state.level.obstacles));
       state.editor.selected = { kind: 'obstacle', index: idx };
       state.editor.dragging = { mode: 'move', offsetX: 0, offsetY: 0 };
@@ -8876,6 +10659,7 @@
     document.getElementById('edBayTypeRow').style.display = isTarget ? 'flex' : 'none';
     document.getElementById('edLengthRow').style.display = (isTarget || isWall) ? 'flex' : 'none';
     document.getElementById('edWidthRow').style.display = (isTarget || isWall) ? 'flex' : 'none';
+    document.getElementById('edModelRow').style.display = isCar ? 'flex' : 'none';
     document.getElementById('edColorRow').style.display = isCar ? 'flex' : 'none';
     document.getElementById('edDeleteBtn').style.display = (state.editor.selected.kind === 'obstacle') ? 'inline-flex' : 'none';
 
@@ -8896,6 +10680,10 @@
     }
 
     if (isCar) {
+      const curModel = inferCarModel(obj);
+      document.querySelectorAll('#edModelButtons .mini-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.model === curModel);
+      });
       document.querySelectorAll('#edColorSwatches .swatch').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.color === obj.color);
       });
@@ -8920,7 +10708,10 @@
     floatCenterMirror: document.getElementById('floatCenterMirror'),
     floatRightMirror: document.getElementById('floatRightMirror'),
     wheelSvg: document.getElementById('wheelSvg'),
+    wheelTopStripe: document.getElementById('wheelTopStripe'),
+    wheelCrest: document.getElementById('wheelCrest'),
     wheelPad: document.getElementById('wheelPad'),
+    playerCarSelect: document.getElementById('playerCarSelect'),
     steerReadout: document.getElementById('steerReadout'),
     hudSpeed: document.getElementById('hudSpeed'),
     hudTimer: document.getElementById('hudTimer'),
@@ -9237,6 +11028,13 @@
       b.disabled = state.editorActive;
     });
 
+    if (dom.playerCarSelect && dom.playerCarSelect.value !== state.playerCarId) {
+      dom.playerCarSelect.value = state.playerCarId;
+    }
+    document.querySelectorAll('#drawerCarGroup .drawer-chip').forEach(b => {
+      b.classList.toggle('active', b.dataset.car === state.playerCarId);
+    });
+
     const viewShortNames = { cockpit: '👁 第一视角', split: '👁 双视角', topdown: '👁 俯视角' };
     if (dom.mobLevelLabel) {
       dom.mobLevelLabel.textContent = state.editorActive ? '🛠️ 自定义编辑' : (state.level.shortName || state.level.name);
@@ -9489,14 +11287,18 @@
 
     ensureAudio();
     // Manual driving key immediately takes over from Auto-Park (real APA safety UX!)
-    if (state.apa.active && (k === 'w' || k === 's' || k === 'a' || k === 'd' || e.key.startsWith('Arrow') || e.code === 'Space')) {
+    if (state.apa.active && (k === 'w' || k === 's' || k === 'a' || k === 'd' || e.key.startsWith('Arrow') || e.code === 'Space' || e.key === 'Shift' || k === 'x' || k === 'p')) {
       stopAutoPark('✋ 已由键盘人工接管驾驶');
     }
-    if (k === 'w' || e.key === 'ArrowUp') { state.keys.fwd = true; e.preventDefault(); }
-    else if (k === 's' || e.key === 'ArrowDown') { state.keys.rev = true; e.preventDefault(); }
+    if (k === 'w' || e.key === 'ArrowUp') { state.keys.gas = true; e.preventDefault(); }
+    else if (k === 's' || e.key === 'ArrowDown' || e.code === 'Space') { state.keys.brake = true; e.preventDefault(); }
     else if (k === 'a' || e.key === 'ArrowLeft') { state.keys.left = true; e.preventDefault(); }
     else if (k === 'd' || e.key === 'ArrowRight') { state.keys.right = true; e.preventDefault(); }
-    else if (e.code === 'Space') { state.keys.brake = true; e.preventDefault(); }
+    else if ((e.key === 'Shift' || k === 'x') && !e.repeat) {
+      setGear(state.car.gear === 'R' ? 'D' : 'R', true);
+      e.preventDefault();
+    }
+    else if (k === 'p' && !e.repeat) { setGear('P', true); }
     else if (k === 'c') { state.car.steer = 0; }
     else if (k === 'q') { toggleGaze(-74); }
     else if (k === 'e') { toggleGaze(74); }
@@ -9517,16 +11319,15 @@
 
   window.addEventListener('keyup', e => {
     const k = e.key.toLowerCase();
-    if (k === 'w' || e.key === 'ArrowUp') state.keys.fwd = false;
-    else if (k === 's' || e.key === 'ArrowDown') state.keys.rev = false;
+    if (k === 'w' || e.key === 'ArrowUp') state.keys.gas = false;
+    else if (k === 's' || e.key === 'ArrowDown' || e.code === 'Space') state.keys.brake = false;
     else if (k === 'a' || e.key === 'ArrowLeft') state.keys.left = false;
     else if (k === 'd' || e.key === 'ArrowRight') state.keys.right = false;
-    else if (e.code === 'Space') state.keys.brake = false;
   });
 
   window.addEventListener('blur', () => {
-    state.keys.fwd = state.keys.rev = state.keys.left = state.keys.right = state.keys.brake = false;
-    state.pedal.fwd = state.pedal.rev = state.pedal.brake = false;
+    state.keys.gas = state.keys.left = state.keys.right = state.keys.brake = false;
+    state.pedal.gas = state.pedal.brake = false;
   });
 
   function setViewMode(mode) {
@@ -9546,6 +11347,38 @@
     state.showGuideLines = !state.showGuideLines;
     syncUIAll();
   }
+
+  function syncWheelBrand() {
+    const spec = getPlayerCarSpec();
+    if (dom.wheelTopStripe) dom.wheelTopStripe.setAttribute('fill', spec.accent);
+    if (dom.wheelCrest) {
+      dom.wheelCrest.setAttribute('fill', spec.crestFill);
+      dom.wheelCrest.setAttribute('stroke', spec.crestStroke);
+    }
+  }
+
+  function setPlayerCar(carId, silent = false) {
+    if (!PLAYER_CARS[carId]) return;
+    state.playerCarId = carId;
+    savePlayerCar();
+    syncWheelBrand();
+    rebuildThreePlayerCar();
+    syncUIAll();
+    if (!silent) showToast(`🏎️ 已切换座驾：${PLAYER_CARS[carId].name}`);
+  }
+
+  if (dom.playerCarSelect) {
+    dom.playerCarSelect.addEventListener('change', e => {
+      setPlayerCar(e.target.value);
+      e.target.blur(); // Return focus to driving canvas so Space/Arrows immediately control the car!
+    });
+  }
+  document.querySelectorAll('#drawerCarGroup .drawer-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setPlayerCar(btn.dataset.car);
+      closeMobileDrawer();
+    });
+  });
 
   // Topbar & Drawer view mode buttons
   document.querySelectorAll('#viewModeGroup .seg-btn').forEach(btn => {
@@ -9698,7 +11531,7 @@
     btn.addEventListener('click', () => {
       ensureAudio();
       manualTakeoverIfApa();
-      setGear(btn.dataset.gear);
+      setGear(btn.dataset.gear, true);
     });
   });
   document.getElementById('btnSteerLeft').addEventListener('click', () => { manualTakeoverIfApa(); state.car.steer = -CAR.MAX_STEER_RAD; });
@@ -9801,9 +11634,8 @@
     el.addEventListener('pointercancel', up);
     el.addEventListener('lostpointercapture', up);
   }
-  bindPedal('pedalFwd', 'fwd');
   bindPedal('pedalBrk', 'brake');
-  bindPedal('pedalRev', 'rev');
+  bindPedal('pedalGas', 'gas');
 
   // Top-down canvas pointer bindings for Custom Editor
   dom.topdownCanvas.addEventListener('pointerdown', handleEditorPointerDown);
@@ -9876,6 +11708,17 @@
       saveCustomLevel();
       syncEditorInspector();
     }
+  });
+
+  // Luxury car model buttons for obstacle cars in Custom Editor
+  document.querySelectorAll('#edModelButtons .mini-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.model;
+      state.editor.carModel = m;
+      mutateSelectedEditorObject(o => { if (o.type === 'car') o.model = m; });
+      gl3D.sceneDirty = true;
+      three3D.sceneDirty = true;
+    });
   });
 
   // Color swatches for obstacle cars
@@ -10079,6 +11922,7 @@
 
     stepPhysics(dt);
     stepReplay(dt);
+    three3D.wheelSpinAngle += state.car.speed * dt / 0.34;
     // Smooth head-turn animation (shortest angular path in degrees)
     let yawDiff = ((state.targetHeadYawDeg - state.headYawDeg + 180) % 360 + 360) % 360 - 180;
     if (Math.abs(yawDiff) < 0.2) state.headYawDeg = state.targetHeadYawDeg;
@@ -10096,9 +11940,11 @@
     if (!document.hidden) lastTs = 0;
   });
 
-  // Boot into Level 1 in default 1st-person view (+ mobile default landscape detection)!
+  // Boot into Level 1 in default 1st-person view (+ mobile default landscape detection + Three.js PBR supercars)!
   updateMobileLayout();
+  syncWheelBrand();
   loadLevel(0, false);
+  bootThreeEngine();
   requestAnimationFrame(frame);
 })();
 </script>
