@@ -6611,6 +6611,83 @@
       }
     }
 
+    // Own car TRUE 3D Front Hood, Sculpted Fenders & Front Bumper for 1st-Person Driver Eye!
+    // Uses exact collision bounds (u = CAR.FRONT_U = 3.68, v = +-CAR.HALF_W = +-0.92) so
+    // first-person visual distance matches top-down collision 1:1 to the centimeter!
+    if (opts.isDriverEye) {
+      const { rx, ry, theta } = state.car;
+      const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
+      function hp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
+
+      const bluePaint = [0.09, 0.27, 0.72, 1];
+      const blueCrease = [0.14, 0.35, 0.82, 1];
+      const darkLip = [0.07, 0.10, 0.15, 1];
+      const hw = CAR.HALF_W;      // 0.92m exact half-width
+      const vIn = 0.54;           // sculpted power-dome crease width
+      const u0 = 1.65;            // tucked seamlessly under windshield cowl/dash
+      const u1 = 2.75;            // mid-hood slope transition
+      const u2 = CAR.FRONT_U - 0.04; // hood front bevel start (3.64m)
+      const uF = CAR.FRONT_U;     // EXACT front bumper collision plane (3.68m)
+
+      // Center hood panel (gentle aerodynamic crown from cowl z=0.87 down to nose z=0.72)
+      dynOpaque.quadAutoNorm(
+        hp(u0, -vIn, 0.87), hp(u0, vIn, 0.87), hp(u1, vIn, 0.80), hp(u1, -vIn, 0.80),
+        [0, 0], [1, 0], [1, 0.5], [0, 0.5], TEX.CAR_PAINT, bluePaint, 0.24, 0.36, 0, [fx * 0.06, fy * 0.06, 0.998]
+      );
+      dynOpaque.quadAutoNorm(
+        hp(u1, -vIn, 0.80), hp(u1, vIn, 0.80), hp(u2, vIn, 0.72), hp(u2, -vIn, 0.72),
+        [0, 0.5], [1, 0.5], [1, 1], [0, 1], TEX.CAR_PAINT, bluePaint, 0.22, 0.38, 0, [fx * 0.09, fy * 0.09, 0.996]
+      );
+      // Rounded front nose bevel leading right up to exact collision edge uF = 3.68
+      dynOpaque.quadAutoNorm(
+        hp(u2, -vIn, 0.72), hp(u2, vIn, 0.72), hp(uF, vIn * 0.96, 0.67), hp(uF, -vIn * 0.96, 0.67),
+        [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, blueCrease, 0.20, 0.42, 0, [fx * 0.65, fy * 0.65, 0.76]
+      );
+
+      // Left & Right sculpted front fenders spanning to exact outer bumper corners (v = +-0.92, u = 3.68)
+      for (const side of [-1, 1]) {
+        const va = side < 0 ? -hw : vIn;
+        const vb = side < 0 ? -vIn : hw;
+        const za0 = side < 0 ? 0.84 : 0.87, zb0 = side < 0 ? 0.87 : 0.84;
+        const za1 = side < 0 ? 0.77 : 0.80, zb1 = side < 0 ? 0.80 : 0.77;
+        const za2 = side < 0 ? 0.69 : 0.72, zb2 = side < 0 ? 0.72 : 0.69;
+        const zaf = side < 0 ? 0.64 : 0.67, zbf = side < 0 ? 0.67 : 0.64;
+        const nx = px * side * 0.16, ny = py * side * 0.16;
+
+        dynOpaque.quadAutoNorm(
+          hp(u0, va, za0), hp(u0, vb, zb0), hp(u1, vb, zb1), hp(u1, va, za1),
+          [0, 0], [1, 0], [1, 0.5], [0, 0.5], TEX.CAR_PAINT, bluePaint, 0.24, 0.36, 0, [nx + fx * 0.06, ny + fy * 0.06, 0.98]
+        );
+        dynOpaque.quadAutoNorm(
+          hp(u1, va, za1), hp(u1, vb, zb1), hp(u2, vb, zb2), hp(u2, va, za2),
+          [0, 0.5], [1, 0.5], [1, 1], [0, 1], TEX.CAR_PAINT, bluePaint, 0.22, 0.38, 0, [nx + fx * 0.10, ny + fy * 0.10, 0.98]
+        );
+        // Front corner fender bevel down to exact corner bumper line (u = 3.68, v = +-0.92)
+        dynOpaque.quadAutoNorm(
+          hp(u2, va, za2), hp(u2, vb, zb2), hp(uF, vb, zbf), hp(uF, va, zaf),
+          [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, blueCrease, 0.20, 0.42, 0, [nx + fx * 0.62, ny + fy * 0.62, 0.74]
+        );
+        // Subtle raised specular power-dome crease ridge (helps driver visually align hood corners!)
+        const vc = side * vIn;
+        dynOpaque.quadAutoNorm(
+          hp(u0 + 0.25, vc - 0.014, 0.865), hp(u0 + 0.25, vc + 0.014, 0.865),
+          hp(u2 - 0.04, vc + 0.012, 0.726), hp(u2 - 0.04, vc - 0.012, 0.726),
+          [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.32, 0.54, 0.92, 1], 0.18, 0.55, 0.04, [fx * 0.1, fy * 0.1, 0.99]
+        );
+        // Solid outer front fender side wall (visible when turning head toward left/right front corners)
+        const vOut = side * hw;
+        dynOpaque.quad(
+          hp(u0, vOut, 0.22), hp(uF, vOut, 0.22), hp(uF, vOut, 0.64), hp(u0, vOut, 0.84),
+          px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.22, 0.40
+        );
+      }
+      // Solid front bumper fascia drop right at u = CAR.FRONT_U (3.68m) so ground never peeks through under hood!
+      dynOpaque.quad(
+        hp(uF, -hw, 0.22), hp(uF, hw, 0.22), hp(uF, hw, 0.64), hp(uF, -hw, 0.64),
+        fx, fy, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, darkLip, 0.45, 0.25
+      );
+    }
+
     // Own car realistic sculpted flank + wheel/alloy rim + chrome handles in Left/Right Side Mirrors!
     if (opts.ownBodySide) {
       const side = opts.ownBodySide;
@@ -7632,6 +7709,16 @@
       }
     }
 
+    // Fallback Canvas 2D: real 3D projected front hood matching exact collision bounds (u = CAR.FRONT_U)
+    if (opts.isDriverEye) {
+      const { rx, ry, theta } = state.car;
+      const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
+      function hp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
+      const hw = CAR.HALF_W, u0 = 1.65, uF = CAR.FRONT_U;
+      draw3DPoly(ctx, cam, W, H, focal, [hp(u0, -hw, 0.85), hp(u0, hw, 0.85), hp(uF, hw, 0.68), hp(uF, -hw, 0.68)], '#2458d4', '#60a5fa', 1.2);
+      draw3DPoly(ctx, cam, W, H, focal, [hp(uF, -hw, 0.22), hp(uF, hw, 0.22), hp(uF, hw, 0.68), hp(uF, -hw, 0.68)], '#111827');
+    }
+
     // Subtle mirror/window glass reflection tint
     if (opts.mirrorGlass) {
       const sheen = ctx.createLinearGradient(0, 0, W, H);
@@ -7666,14 +7753,17 @@
 
     const fovDeg = 108; // Natural wide simulator cockpit FOV (+-54 deg)
     const headYaw = state.headYawDeg;
-    const focal = (W * 0.5) / Math.tan((fovDeg * 0.5) * Math.PI / 180);
+    const hFocal = (W * 0.5) / Math.tan((fovDeg * 0.5) * Math.PI / 180);
+    // Cap vertical FOV at ~92 deg on narrow/tall Split-View panes so cars ahead never suffer fisheye miniaturization!
+    const minVFocal = (H * 0.5) / Math.tan(46 * Math.PI / 180);
+    const focal = Math.max(hFocal, minVFocal);
     const dpr = Math.max(1, W / Math.max(1, canvas.clientWidth || W));
 
-    // 1. Render ONE unified, continuous, distortion-free 3D world from the driver's exact eye!
+    // 1. Render ONE unified, continuous, distortion-free 3D world + exact 3D front hood from the driver's eye!
     const [ex, ey] = carWorld(1.34, -0.34);
     const camYaw = theta + (headYaw * Math.PI / 180);
-    const cam = makeCamera(ex, ey, 1.24, camYaw, -8.5 * Math.PI / 180, fovDeg, false);
-    render3DScene(ctx, 0, 0, W, H, cam, {});
+    const cam = makeCamera(ex, ey, 1.32, camYaw, -5.5 * Math.PI / 180, fovDeg, false);
+    render3DScene(ctx, 0, 0, W, H, cam, { isDriverEye: true, focalOverride: focal });
 
     function wrap180(d) {
       return ((d + 180) % 360 + 360) % 360 - 180;
@@ -7720,7 +7810,7 @@
       visiblePolys.push({ p, xL, xR, tlX, tlY, trX, trY, brX, brY, blX, blY });
     }
 
-    // 2. Sculpted Metallic Car Hood + Cowl + Jointed Wiper Blades (anchored cleanly inside front windshield!)
+    // 2. Windshield Cowl & Resting Jointed Wiper Blades (real 3D hood is now rendered in WebGL at exact collision bounds!)
     const pats = get2DPatterns(ctx);
     const frontPoly = visiblePolys.find(v => v.p.id === 'front');
     if (frontPoly) {
@@ -7732,41 +7822,6 @@
       ctx.moveTo(tlX, tlY); ctx.lineTo(trX, trY); ctx.lineTo(brX, brY); ctx.lineTo(blX, blY);
       ctx.closePath();
       ctx.clip();
-
-      // Glossy metallic clearcoat blue hood with sky sheen reflection
-      const isGarage = state.level.env === 'garage';
-      const hoodGrad = ctx.createLinearGradient(0, H * 0.69, 0, H * 0.85);
-      hoodGrad.addColorStop(0, isGarage ? '#3b64b8' : '#6096f8');
-      hoodGrad.addColorStop(0.18, '#2458d4');
-      hoodGrad.addColorStop(0.58, '#1a42ad');
-      hoodGrad.addColorStop(1, '#122b72');
-      ctx.fillStyle = hoodGrad;
-      ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.04, H * 0.835);
-      ctx.quadraticCurveTo(fL + fW * 0.25, H * 0.712, fMid, H * 0.702);
-      ctx.quadraticCurveTo(fR - fW * 0.25, H * 0.712, fR - fW * 0.04, H * 0.835);
-      ctx.lineTo(fR, H);
-      ctx.lineTo(fL, H);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle glossy sky reflection ribbon across hood curvature
-      const sheenG = ctx.createLinearGradient(fL, H * 0.70, fR, H * 0.79);
-      sheenG.addColorStop(0.1, 'rgba(255,255,255,0)');
-      sheenG.addColorStop(0.35, isGarage ? 'rgba(200,230,255,0.14)' : 'rgba(225,242,255,0.28)');
-      sheenG.addColorStop(0.52, 'rgba(255,255,255,0.04)');
-      sheenG.addColorStop(0.75, isGarage ? 'rgba(180,220,255,0.10)' : 'rgba(215,235,255,0.20)');
-      sheenG.addColorStop(0.95, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sheenG;
-      ctx.fill();
-
-      // Sculpted twin hood power-dome creases
-      ctx.strokeStyle = 'rgba(191, 219, 254, 0.48)';
-      ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.21, H * 0.818); ctx.lineTo(fL + fW * 0.315, H * 0.720);
-      ctx.moveTo(fR - fW * 0.21, H * 0.818); ctx.lineTo(fR - fW * 0.315, H * 0.720);
-      ctx.stroke();
 
       // Dark cowl plastic louver strip at base of windshield
       ctx.fillStyle = '#0a0e14';
