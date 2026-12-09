@@ -3712,14 +3712,16 @@
       { key: 'RC', u: CAR.REAR_U,        v: 0,                  angles: [Math.PI - 0.22, Math.PI, Math.PI + 0.22] },
       { key: 'RR', u: CAR.REAR_U + 0.1,  v:  CAR.HALF_W - 0.08, angles: [Math.PI - 0.15, Math.PI - 0.45, Math.PI - 0.85] },
     ];
-    // Side proximity sensors for Blind Spot Warning inside left & right mirrors
+    // Side proximity sensors for Blind Spot Warning inside left & right mirrors (full flank + front/rear corners!)
     const sideSensors = [
-      { side: 'L', u: 0.4,  v: -CAR.HALF_W, angle: -Math.PI / 2 },
-      { side: 'L', u: -0.5, v: -CAR.HALF_W, angle: -Math.PI / 2 },
-      { side: 'L', u: 2.2,  v: -CAR.HALF_W, angle: -Math.PI / 2 },
-      { side: 'R', u: 0.4,  v:  CAR.HALF_W, angle:  Math.PI / 2 },
-      { side: 'R', u: -0.5, v:  CAR.HALF_W, angle:  Math.PI / 2 },
-      { side: 'R', u: 2.2,  v:  CAR.HALF_W, angle:  Math.PI / 2 },
+      { side: 'L', u:  3.25, v: -CAR.HALF_W, angle: -Math.PI / 2 },
+      { side: 'L', u:  2.0,  v: -CAR.HALF_W, angle: -Math.PI / 2 },
+      { side: 'L', u:  0.4,  v: -CAR.HALF_W, angle: -Math.PI / 2 },
+      { side: 'L', u: -0.78, v: -CAR.HALF_W, angle: -Math.PI / 2 },
+      { side: 'R', u:  3.25, v:  CAR.HALF_W, angle:  Math.PI / 2 },
+      { side: 'R', u:  2.0,  v:  CAR.HALF_W, angle:  Math.PI / 2 },
+      { side: 'R', u:  0.4,  v:  CAR.HALF_W, angle:  Math.PI / 2 },
+      { side: 'R', u: -0.78, v:  CAR.HALF_W, angle:  Math.PI / 2 },
     ];
 
     function castRay(ox, oy, ang) {
@@ -3771,6 +3773,7 @@
     }
     res.leftMin = Math.min(res.leftMin, res.FL, res.RL);
     res.rightMin = Math.min(res.rightMin, res.FR, res.RR);
+    res.minDist = Math.min(res.minDist, res.leftMin, res.rightMin);
 
     state.radar = res;
   }
@@ -5795,7 +5798,7 @@
         float depth = ry * uCosP + d.z * uSinP;
         float up = -ry * uSinP + d.z * uCosP;
 
-        float nearP = 0.14;
+        float nearP = 0.08;
         float farP = 110.0;
         float clipX = uMirrorSign * rx * uScaleX;
         float clipY = up * uScaleY;
@@ -6611,45 +6614,149 @@
       }
     }
 
-    // Own car TRUE 3D Front Hood, Sculpted Fenders & Front Bumper for 1st-Person Driver Eye!
-    // Uses exact collision bounds (u = CAR.FRONT_U = 3.68, v = +-CAR.HALF_W = +-0.92) so
-    // first-person visual distance matches top-down collision 1:1 to the centimeter!
+    // Shared helper to push a 3D strut/pillar box connecting two 3D endpoints (a -> b) with cross-section (wU x wV)
+    function pushCabinStrut(mb, pA, pB, dirRight, dirDepth, halfW, halfD, col, rough = 0.78) {
+      const a0 = [pA[0] - dirRight[0]*halfW - dirDepth[0]*halfD, pA[1] - dirRight[1]*halfW - dirDepth[1]*halfD, pA[2] - dirRight[2]*halfW - dirDepth[2]*halfD];
+      const a1 = [pA[0] + dirRight[0]*halfW - dirDepth[0]*halfD, pA[1] + dirRight[1]*halfW - dirDepth[1]*halfD, pA[2] + dirRight[2]*halfW - dirDepth[2]*halfD];
+      const a2 = [pA[0] + dirRight[0]*halfW + dirDepth[0]*halfD, pA[1] + dirRight[1]*halfW + dirDepth[1]*halfD, pA[2] + dirRight[2]*halfW + dirDepth[2]*halfD];
+      const a3 = [pA[0] - dirRight[0]*halfW + dirDepth[0]*halfD, pA[1] - dirRight[1]*halfW + dirDepth[1]*halfD, pA[2] - dirRight[2]*halfW + dirDepth[2]*halfD];
+      const b0 = [pB[0] - dirRight[0]*halfW - dirDepth[0]*halfD, pB[1] - dirRight[1]*halfW - dirDepth[1]*halfD, pB[2] - dirRight[2]*halfW - dirDepth[2]*halfD];
+      const b1 = [pB[0] + dirRight[0]*halfW - dirDepth[0]*halfD, pB[1] + dirRight[1]*halfW - dirDepth[1]*halfD, pB[2] + dirRight[2]*halfW - dirDepth[2]*halfD];
+      const b2 = [pB[0] + dirRight[0]*halfW + dirDepth[0]*halfD, pB[1] + dirRight[1]*halfW + dirDepth[1]*halfD, pB[2] + dirRight[2]*halfW + dirDepth[2]*halfD];
+      const b3 = [pB[0] - dirRight[0]*halfW + dirDepth[0]*halfD, pB[1] - dirRight[1]*halfW + dirDepth[1]*halfD, pB[2] - dirRight[2]*halfW + dirDepth[2]*halfD];
+      mb.quadAutoNorm(a0, a1, b1, b0, [0, 0], [1, 0], [1, 1], [0, 1], -1, col, rough, 0.06, 0, [-dirDepth[0], -dirDepth[1], -dirDepth[2]]);
+      mb.quadAutoNorm(a1, a2, b2, b1, [0, 0], [1, 0], [1, 1], [0, 1], -1, col, rough, 0.06, 0, dirRight);
+      mb.quadAutoNorm(a2, a3, b3, b2, [0, 0], [1, 0], [1, 1], [0, 1], -1, col, rough, 0.06, 0, dirDepth);
+      mb.quadAutoNorm(a3, a0, b0, b3, [0, 0], [1, 0], [1, 1], [0, 1], -1, col, rough, 0.06, 0, [-dirRight[0], -dirRight[1], -dirRight[2]]);
+    }
+
+    // Helper: Real 3D Rear Trunk Deck, Parcel Shelf, Rear Headrests, C-Pillars & Rear Bumper (exact CAR.REAR_U = -0.92!)
+    // Shared by 1st-Person Driver Eye (when looking back 'B' / side-rear) AND Center Rearview Mirror!
+    function pushOwnRearStructure(mb, includeInteriorHeadrests = true) {
+      const { rx, ry, theta } = state.car;
+      const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
+      function rp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
+      const hw = CAR.HALF_W;       // 0.92m exact half-width
+      const uR = CAR.REAR_U;       // -0.92m EXACT rear bumper collision edge!
+      const uShelfF = -0.08;
+      const uShelfB = -0.44;
+      const bluePaint = [0.09, 0.27, 0.72, 1];
+      const blueEdge  = [0.14, 0.35, 0.82, 1];
+      const darkLip   = [0.07, 0.10, 0.15, 1];
+      const shelfCol  = [0.12, 0.15, 0.20, 1];
+      const leatherCol = [0.14, 0.18, 0.24, 1];
+      const pillarCol  = [0.18, 0.22, 0.29, 1];
+
+      // 1. Real 3D Exterior Blue Rear Trunk Deck ending at EXACT collision plane u = -0.92!
+      mb.quadAutoNorm(
+        rp(uShelfB, -hw, 0.90), rp(uShelfB, hw, 0.90), rp(uR + 0.03, hw, 0.89), rp(uR + 0.03, -hw, 0.89),
+        [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, bluePaint, 0.22, 0.38, 0, [-fx * 0.05, -fy * 0.05, 0.998]
+      );
+      // Rear trunk lip bevel right up to uR = -0.92 (visibly kisses obstacle behind you at 0cm!)
+      mb.quadAutoNorm(
+        rp(uR + 0.03, -hw, 0.89), rp(uR + 0.03, hw, 0.89), rp(uR, hw * 0.98, 0.84), rp(uR, -hw * 0.98, 0.84),
+        [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, blueEdge, 0.20, 0.44, 0, [-fx * 0.72, -fy * 0.72, 0.69]
+      );
+      // Solid rear trunk/bumper vertical drop & rear quarter sides
+      mb.quad(
+        rp(uR, hw, 0.20), rp(uR, -hw, 0.20), rp(uR, -hw, 0.84), rp(uR, hw, 0.84),
+        -fx, -fy, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, darkLip, 0.45, 0.22
+      );
+      for (const s of [-1, 1]) {
+        mb.quad(
+          rp(uShelfB, s * hw, 0.20), rp(uR, s * hw, 0.20), rp(uR, s * hw, 0.84), rp(uShelfB, s * hw, 0.90),
+          px * s, py * s, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.22, 0.40
+        );
+      }
+
+      // 2. Interior Rear Parcel Shelf, High-Mount LED Brake Light, Low-Profile Rear Headrests & Sloped 3D C-Pillars
+      if (includeInteriorHeadrests) {
+        mb.quad(
+          rp(uShelfF, -0.84, 0.88), rp(uShelfF, 0.84, 0.88), rp(uShelfB, 0.84, 0.89), rp(uShelfB, -0.84, 0.89),
+          0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, shelfCol, 0.88, 0.04
+        );
+        // Back wall beneath parcel shelf so no exterior light leaks below rear seats
+        mb.quad(
+          rp(uShelfF, -0.86, 0.20), rp(uShelfF, 0.86, 0.20), rp(uShelfF, 0.86, 0.88), rp(uShelfF, -0.86, 0.88),
+          fx, fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.07, 0.09, 0.13, 1], 0.92, 0.02
+        );
+        // High-Mount Center LED Brake Light (glows bright red when braking!)
+        const brk = state.car.braking;
+        mb.box(
+          rx + fx * (uShelfB + 0.04), ry + fy * (uShelfB + 0.04), 0.89, 0.945, 0.045, 0.26, theta,
+          -1, [0.07, 0.09, 0.12, 1], 0.65, 0.12, 0
+        );
+        mb.quad(
+          rp(uShelfB + 0.065, -0.11, 0.902), rp(uShelfB + 0.065, 0.11, 0.902),
+          rp(uShelfB + 0.065, 0.11, 0.936), rp(uShelfB + 0.065, -0.11, 0.936),
+          fx, fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1,
+          brk ? [1.0, 0.22, 0.22, 1] : [0.32, 0.06, 0.06, 1], 0.2, 0.1, brk ? 1.5 : 0.05
+        );
+        // Sleek Low-Profile Tapered Leather Rear Seat Headrests (tucked wide for unobstructed rearview sightline!)
+        for (const s of [-1, 1]) {
+          const hx = rx + fx * (uShelfF + 0.02) + px * (s * 0.51);
+          const hy = ry + fy * (uShelfF + 0.02) + py * (s * 0.51);
+          mb.box(hx, hy, 0.88, 1.005, 0.10, 0.21, theta, -1, leatherCol, 0.68, 0.10, 0);
+        }
+        // Sloped 3D Left & Right C-Pillars + Rear Roof Header
+        for (const s of [-1, 1]) {
+          pushCabinStrut(
+            mb,
+            rp(uShelfB, s * 0.82, 0.88),
+            rp(0.02, s * 0.72, 1.60),
+            [px, py, 0], [fx, fy, 0], 0.045, 0.072, pillarCol, 0.78
+          );
+        }
+        // Rear upper roof header beam above rear windshield
+        mb.quad(
+          rp(0.06, -0.76, 1.58), rp(0.06, 0.76, 1.58), rp(-0.04, 0.76, 1.62), rp(-0.04, -0.76, 1.62),
+          0, 0, -1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.14, 0.18, 0.24, 1], 0.82, 0.04
+        );
+      }
+    }
+
+    // Own car FULL REAL 3D CABIN INTERIOR + EXACT 3D FRONT HOOD + EXACT 3D REAR TRUNK (1st-Person Driver Eye!)
+    // Uses exact collision bounds (u = CAR.REAR_U..-0.92 to CAR.FRONT_U..3.68, v = +-0.92) & true left-hand-drive geometry!
     if (opts.isDriverEye) {
       const { rx, ry, theta } = state.car;
       const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
       function hp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
 
-      const bluePaint = [0.09, 0.27, 0.72, 1];
-      const blueCrease = [0.14, 0.35, 0.82, 1];
-      const darkLip = [0.07, 0.10, 0.15, 1];
-      const hw = CAR.HALF_W;      // 0.92m exact half-width
-      const vIn = 0.54;           // sculpted power-dome crease width
-      const u0 = 1.65;            // tucked seamlessly under windshield cowl/dash
-      const u1 = 2.75;            // mid-hood slope transition
+      const bluePaint   = [0.09, 0.27, 0.72, 1];
+      const blueCrease  = [0.14, 0.35, 0.82, 1];
+      const darkLip     = [0.07, 0.10, 0.15, 1];
+      const dashCol     = [0.13, 0.16, 0.22, 1];
+      const dashDark    = [0.08, 0.10, 0.15, 1];
+      const doorCol     = [0.14, 0.17, 0.23, 1];
+      const sillTrim    = [0.46, 0.52, 0.60, 1];
+      const pillarCol   = [0.19, 0.23, 0.30, 1];
+      const headlinerCol = [0.22, 0.26, 0.33, 1];
+      const visorCol    = [0.16, 0.20, 0.27, 1];
+      const hw = CAR.HALF_W;         // 0.92m exact outer half-width
+      const vIn = 0.54;              // sculpted power-dome crease width
+      const u0 = 2.08;               // meets windshield cowl cleanly
+      const u1 = 2.86;               // mid-hood slope transition
       const u2 = CAR.FRONT_U - 0.04; // hood front bevel start (3.64m)
-      const uF = CAR.FRONT_U;     // EXACT front bumper collision plane (3.68m)
+      const uF = CAR.FRONT_U;        // EXACT front bumper collision plane (3.68m)
 
-      // Center hood panel (gentle aerodynamic crown from cowl z=0.87 down to nose z=0.72)
+      // A. REAL 3D FRONT HOOD, FENDERS & BUMPER (1:1 collision match!)
       dynOpaque.quadAutoNorm(
-        hp(u0, -vIn, 0.87), hp(u0, vIn, 0.87), hp(u1, vIn, 0.80), hp(u1, -vIn, 0.80),
+        hp(u0, -vIn, 0.88), hp(u0, vIn, 0.88), hp(u1, vIn, 0.81), hp(u1, -vIn, 0.81),
         [0, 0], [1, 0], [1, 0.5], [0, 0.5], TEX.CAR_PAINT, bluePaint, 0.24, 0.36, 0, [fx * 0.06, fy * 0.06, 0.998]
       );
       dynOpaque.quadAutoNorm(
-        hp(u1, -vIn, 0.80), hp(u1, vIn, 0.80), hp(u2, vIn, 0.72), hp(u2, -vIn, 0.72),
+        hp(u1, -vIn, 0.81), hp(u1, vIn, 0.81), hp(u2, vIn, 0.72), hp(u2, -vIn, 0.72),
         [0, 0.5], [1, 0.5], [1, 1], [0, 1], TEX.CAR_PAINT, bluePaint, 0.22, 0.38, 0, [fx * 0.09, fy * 0.09, 0.996]
       );
-      // Rounded front nose bevel leading right up to exact collision edge uF = 3.68
       dynOpaque.quadAutoNorm(
         hp(u2, -vIn, 0.72), hp(u2, vIn, 0.72), hp(uF, vIn * 0.96, 0.67), hp(uF, -vIn * 0.96, 0.67),
         [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, blueCrease, 0.20, 0.42, 0, [fx * 0.65, fy * 0.65, 0.76]
       );
-
-      // Left & Right sculpted front fenders spanning to exact outer bumper corners (v = +-0.92, u = 3.68)
       for (const side of [-1, 1]) {
         const va = side < 0 ? -hw : vIn;
         const vb = side < 0 ? -vIn : hw;
-        const za0 = side < 0 ? 0.84 : 0.87, zb0 = side < 0 ? 0.87 : 0.84;
-        const za1 = side < 0 ? 0.77 : 0.80, zb1 = side < 0 ? 0.80 : 0.77;
+        const za0 = side < 0 ? 0.85 : 0.88, zb0 = side < 0 ? 0.88 : 0.85;
+        const za1 = side < 0 ? 0.78 : 0.81, zb1 = side < 0 ? 0.81 : 0.78;
         const za2 = side < 0 ? 0.69 : 0.72, zb2 = side < 0 ? 0.72 : 0.69;
         const zaf = side < 0 ? 0.64 : 0.67, zbf = side < 0 ? 0.67 : 0.64;
         const nx = px * side * 0.16, ny = py * side * 0.16;
@@ -6662,45 +6769,187 @@
           hp(u1, va, za1), hp(u1, vb, zb1), hp(u2, vb, zb2), hp(u2, va, za2),
           [0, 0.5], [1, 0.5], [1, 1], [0, 1], TEX.CAR_PAINT, bluePaint, 0.22, 0.38, 0, [nx + fx * 0.10, ny + fy * 0.10, 0.98]
         );
-        // Front corner fender bevel down to exact corner bumper line (u = 3.68, v = +-0.92)
         dynOpaque.quadAutoNorm(
           hp(u2, va, za2), hp(u2, vb, zb2), hp(uF, vb, zbf), hp(uF, va, zaf),
           [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, blueCrease, 0.20, 0.42, 0, [nx + fx * 0.62, ny + fy * 0.62, 0.74]
         );
-        // Subtle raised specular power-dome crease ridge (helps driver visually align hood corners!)
+        // Sculpted specular power-dome crease ridge
         const vc = side * vIn;
         dynOpaque.quadAutoNorm(
-          hp(u0 + 0.25, vc - 0.014, 0.865), hp(u0 + 0.25, vc + 0.014, 0.865),
+          hp(u0 + 0.18, vc - 0.014, 0.875), hp(u0 + 0.18, vc + 0.014, 0.875),
           hp(u2 - 0.04, vc + 0.012, 0.726), hp(u2 - 0.04, vc - 0.012, 0.726),
           [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.32, 0.54, 0.92, 1], 0.18, 0.55, 0.04, [fx * 0.1, fy * 0.1, 0.99]
         );
-        // Solid outer front fender side wall (visible when turning head toward left/right front corners)
+        // Solid outer front fender wall
         const vOut = side * hw;
         dynOpaque.quad(
-          hp(u0, vOut, 0.22), hp(uF, vOut, 0.22), hp(uF, vOut, 0.64), hp(u0, vOut, 0.84),
+          hp(u0, vOut, 0.22), hp(uF, vOut, 0.22), hp(uF, vOut, 0.64), hp(u0, vOut, 0.85),
           px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.22, 0.40
         );
       }
-      // Solid front bumper fascia drop right at u = CAR.FRONT_U (3.68m) so ground never peeks through under hood!
       dynOpaque.quad(
         hp(uF, -hw, 0.22), hp(uF, hw, 0.22), hp(uF, hw, 0.64), hp(uF, -hw, 0.64),
         fx, fy, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, darkLip, 0.45, 0.25
       );
+
+      // B. REAL 3D WINDSHIELD COWL, WIPERS & LEATHER DASHBOARD BINNACLE!
+      // Dark plastic cowl at windshield base + twin resting 3D wiper blades
+      dynOpaque.quad(
+        hp(2.08, -0.88, 0.89), hp(2.08, 0.88, 0.89), hp(2.26, 0.88, 0.88), hp(2.26, -0.88, 0.88),
+        0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.05, 0.07, 0.10, 1], 0.85, 0.08
+      );
+      // Resting twin 3D wiper blades along cowl
+      dynOpaque.quad(
+        hp(2.20, -0.62, 0.905), hp(2.23, 0.06, 0.908), hp(2.21, 0.06, 0.928), hp(2.18, -0.62, 0.922),
+        -fx, -fy, 0.2, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.06, 0.08, 0.11, 1], 0.65, 0.12
+      );
+      dynOpaque.quad(
+        hp(2.21, 0.10, 0.905), hp(2.22, 0.68, 0.905), hp(2.20, 0.68, 0.924), hp(2.19, 0.10, 0.925),
+        -fx, -fy, 0.2, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.06, 0.08, 0.11, 1], 0.65, 0.12
+      );
+      // Leather dashboard upper deck & sculpted front face (smooth matte leather, watertight down to cabin floor!)
+      dynOpaque.quadAutoNorm(
+        hp(1.74, -0.86, 0.945), hp(1.74, 0.86, 0.945), hp(2.14, 0.86, 0.895), hp(2.14, -0.86, 0.895),
+        [0, 0], [1, 0], [1, 1], [0, 1], -1, dashCol, 0.76, 0.08, 0, [-fx * 0.15, -fy * 0.15, 0.99]
+      );
+      dynOpaque.quad(
+        hp(1.74, -0.86, 0.20), hp(1.74, 0.86, 0.20), hp(1.74, 0.86, 0.945), hp(1.74, -0.86, 0.945),
+        -fx, -fy, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, dashDark, 0.86, 0.04
+      );
+      // Sleek low-profile sloped driver instrument binnacle (gently contoured, never blocks hood view!)
+      dynOpaque.quadAutoNorm(
+        hp(1.74, -0.50, 0.975), hp(1.74, -0.04, 0.975), hp(1.96, -0.06, 0.935), hp(1.96, -0.48, 0.935),
+        [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.15, 0.19, 0.26, 1], 0.70, 0.10, 0, [-fx * 0.2, -fy * 0.2, 0.98]
+      );
+      dynOpaque.quadAutoNorm(
+        hp(1.74, -0.50, 0.945), hp(1.74, -0.50, 0.975), hp(1.96, -0.48, 0.935), hp(1.96, -0.52, 0.922),
+        [0, 0], [1, 0], [1, 1], [0, 1], -1, dashDark, 0.80, 0.06, 0, [-px, -py, 0.3]
+      );
+      dynOpaque.quadAutoNorm(
+        hp(1.74, -0.04, 0.975), hp(1.74, -0.04, 0.945), hp(1.96, -0.02, 0.922), hp(1.96, -0.06, 0.935),
+        [0, 0], [1, 0], [1, 1], [0, 1], -1, dashDark, 0.80, 0.06, 0, [px, py, 0.3]
+      );
+      // Center defrost vent strip on top of dash
+      dynOpaque.quad(
+        hp(1.98, -0.22, 0.922), hp(1.98, 0.22, 0.922), hp(2.04, 0.22, 0.912), hp(2.04, -0.22, 0.912),
+        0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.04, 0.05, 0.08, 1], 0.9, 0.02
+      );
+
+      // C. REAL 3D 360-DEGREE CABIN PILLARS, DOOR SILLS, ROOF HEADLINER, SUN VISORS & EXTERNAL MIRROR SHELLS!
+      for (const s of [-1, 1]) {
+        const vDoor = s * 0.84;
+        const vRoof = s * 0.72;
+        // 1. Sleek Sloped 3D A-Pillar (connects windshield base corners directly up to roof header!)
+        pushCabinStrut(
+          dynOpaque,
+          hp(2.14, vDoor, 0.90),
+          hp(1.66, vRoof, 1.61),
+          [px, py, 0], [fx, fy, 0], 0.026, 0.034, pillarCol, 0.78
+        );
+        // 2. Vertical 3D B-Pillar (separates front & rear side windows!)
+        pushCabinStrut(
+          dynOpaque,
+          hp(0.84, vDoor, 0.92),
+          hp(0.80, vRoof, 1.61),
+          [px, py, 0], [fx, fy, 0], 0.034, 0.058, pillarCol, 0.78
+        );
+        // 3. Upper 3D Side Roof Rail connecting A -> B -> C pillars
+        pushCabinStrut(
+          dynOpaque,
+          hp(1.68, vRoof, 1.61),
+          hp(0.00, vRoof, 1.60),
+          [px, py, 0], [0, 0, 1], 0.042, 0.032, headlinerCol, 0.82
+        );
+        // 4. Watertight 3D Left & Right Door Interior Panels + Top Leather Sill + Satin Chrome Trim!
+        dynOpaque.quad(
+          hp(2.14, vDoor, 0.20), hp(-0.46, vDoor, 0.20), hp(-0.46, vDoor, 0.94), hp(2.14, vDoor, 0.94),
+          -px * s, -py * s, 0, [0, 1], [1, 1], [1, 0], [0, 0], -1, doorCol, 0.84, 0.05
+        );
+        // Top door sill ledge (bridges inner door v=0.84 out to outer body sheet v=0.92!)
+        dynOpaque.quad(
+          hp(2.14, s * 0.84, 0.94), hp(-0.46, s * 0.84, 0.94), hp(-0.46, s * hw, 0.93), hp(2.14, s * hw, 0.93),
+          0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.15, 0.19, 0.26, 1], 0.72, 0.12
+        );
+        // Thin satin chrome window beltline trim along inner door sill
+        dynOpaque.quad(
+          hp(2.10, s * 0.835, 0.922), hp(-0.42, s * 0.835, 0.922), hp(-0.42, s * 0.835, 0.942), hp(2.10, s * 0.835, 0.942),
+          -px * s, -py * s, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, sillTrim, 0.25, 0.78
+        );
+        // 5. Real 3D Exterior Side-Mirror Housing perched just outside A-pillar corners!
+        const mx = rx + fx * 2.02 + px * (s * (hw + 0.09));
+        const my = ry + fy * 2.02 + py * (s * (hw + 0.09));
+        dynOpaque.box(mx, my, 0.92, 1.03, 0.13, 0.18, theta, TEX.CAR_PAINT, bluePaint, 0.20, 0.45, 0);
+        const msx = rx + fx * 2.04 + px * (s * (hw + 0.01));
+        const msy = ry + fy * 2.04 + py * (s * (hw + 0.01));
+        dynOpaque.box(msx, msy, 0.91, 0.96, 0.09, 0.08, theta, -1, darkLip, 0.65, 0.12, 0);
+      }
+
+      // 6. Full 3D Roof Headliner & Front Header + Left/Right Sun Visors
+      dynOpaque.quad(
+        hp(1.68, -0.75, 1.61), hp(1.68, 0.75, 1.61), hp(-0.02, 0.75, 1.60), hp(-0.02, -0.75, 1.60),
+        0, 0, -1, [0, 0], [1, 0], [1, 1], [0, 1], -1, headlinerCol, 0.86, 0.02
+      );
+      // Front windshield header molding
+      dynOpaque.quad(
+        hp(1.64, -0.76, 1.585), hp(1.64, 0.76, 1.585), hp(1.70, 0.76, 1.63), hp(1.70, -0.76, 1.63),
+        -fx * 0.4, -fy * 0.4, -0.9, [0, 0], [1, 0], [1, 1], [0, 1], -1, pillarCol, 0.82, 0.04
+      );
+      // Left & Right Fabric Sun Visors tucked against ceiling header
+      for (const s of [-1, 1]) {
+        const vx = rx + fx * 1.56 + px * (s * 0.34);
+        const vy = ry + fy * 1.56 + py * (s * 0.34);
+        dynOpaque.box(vx, vy, 1.565, 1.60, 0.13, 0.40, theta, -1, visorCol, 0.85, 0.03, 0);
+      }
+      // Interior cabin floor plate (ensures watertight cabin looking down at any angle)
+      dynOpaque.quad(
+        hp(1.76, -0.88, 0.20), hp(1.76, 0.88, 0.20), hp(-0.10, 0.88, 0.20), hp(-0.10, -0.88, 0.20),
+        0, 0, 1, [0, 0], [1, 0], [1, 1], [0, 1], -1, [0.05, 0.07, 0.10, 1], 0.95, 0.0
+      );
+
+      // D. REAL 3D REAR PARCEL SHELF, HEADRESTS, C-PILLARS & REAR TRUNK DECK (for 'B' Rear Window & Rear-Side Gaze!)
+      pushOwnRearStructure(dynOpaque, true);
     }
 
-    // Own car realistic sculpted flank + wheel/alloy rim + chrome handles in Left/Right Side Mirrors!
+    // Center Interior Rearview Mirror: Real 3D Rear Trunk Deck, C-Pillars, Headrests & Brake Light!
+    if (opts.rearWindowFrame) {
+      pushOwnRearStructure(dynOpaque, true);
+    }
+
+    // Backup Camera: Real 3D Own Rear Bumper Lip visible right across the bottom of the backup cam!
+    if (opts.backupBumper) {
+      const { rx, ry, theta } = state.car;
+      const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
+      function bp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
+      const hw = CAR.HALF_W;
+      const uR = CAR.REAR_U; // -0.92m EXACT rear collision edge!
+      const bluePaint = [0.09, 0.27, 0.72, 1];
+      const darkLip = [0.09, 0.12, 0.16, 1];
+      // Top step of real 3D rear bumper protruding to exact collision line u = -0.92
+      dynOpaque.quadAutoNorm(
+        bp(uR + 0.14, -hw, 0.56), bp(uR + 0.14, hw, 0.56), bp(uR, hw * 0.96, 0.53), bp(uR, -hw * 0.96, 0.53),
+        [0, 0], [1, 0], [1, 1], [0, 1], TEX.CAR_PAINT, bluePaint, 0.22, 0.42, 0, [-fx * 0.25, -fy * 0.25, 0.96]
+      );
+      dynOpaque.quad(
+        bp(uR, hw * 0.96, 0.22), bp(uR, -hw * 0.96, 0.22), bp(uR, -hw * 0.96, 0.53), bp(uR, hw * 0.96, 0.53),
+        -fx, -fy, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, darkLip, 0.45, 0.20
+      );
+    }
+
+    // Own car realistic sculpted 3D flank + wheel/alloy rim + rear bumper wrap + side glass in Left/Right Side Mirrors!
     if (opts.ownBodySide) {
       const side = opts.ownBodySide;
       const { rx, ry, theta } = state.car;
       const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
       function cp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
       const vBody = side * CAR.HALF_W;
-      const vIn = side * (CAR.HALF_W - 0.13);
-      const bluePaint = [0.14, 0.36, 0.84, 1];
+      const vIn = side * (CAR.HALF_W - 0.14);
+      const vRoof = side * (CAR.HALF_W - 0.22);
+      const bluePaint = [0.10, 0.30, 0.76, 1];
       const chrome = [0.88, 0.91, 0.95, 1];
+      const glassCol = [0.78, 0.88, 0.98, 1];
 
-      // Real 3D rear tire & round alloy rim (crystal clear when mirrors tilted down!)
-      pushWheel3D(dynOpaque, rx + px * (vBody - side * 0.08), ry + py * (vBody - side * 0.08), 0.32, 0.32, 0.22, theta);
+      // Real 3D rear tire & round alloy rim (slightly flush so tilting mirror down shows tire-to-line gap!)
+      pushWheel3D(dynOpaque, rx + px * (vBody - side * 0.055), ry + py * (vBody - side * 0.055), 0.32, 0.32, 0.23, theta);
 
       // Sculpted lower rocker + metallic blue door/quarter panel
       dynOpaque.quad(
@@ -6708,18 +6957,32 @@
         px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, [0.12, 0.15, 0.20, 1], 0.55, 0.15
       );
       dynOpaque.quad(
-        cp(1.65, vBody, 0.28), cp(-0.92, vBody, 0.30), cp(-0.92, vBody, 0.91), cp(1.65, vBody, 0.93),
-        px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.16, 0.62
+        cp(1.65, vBody, 0.28), cp(-0.92, vBody, 0.30), cp(-0.92, vBody, 0.90), cp(1.65, vBody, 0.92),
+        px * side, py * side, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.20, 0.48
       );
-      // Glossy upper shoulder slope
+      // Solid rear bumper & trunk corner wrap at u = -0.92 (no more paper-thin side card!)
+      dynOpaque.quad(
+        cp(-0.92, vBody, 0.20), cp(-0.92, side * 0.35, 0.20), cp(-0.92, side * 0.35, 0.88), cp(-0.92, vBody, 0.90),
+        -fx, -fy, 0, [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.22, 0.44
+      );
+      // Glossy upper shoulder slope + reflective side window glass & C-pillar!
       dynOpaque.quadAutoNorm(
-        cp(1.65, vBody, 0.93), cp(-0.92, vBody, 0.91), cp(-0.92, vIn, 1.03), cp(1.55, vIn, 1.06),
-        [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.15, 0.66, 0, [px * side * 0.55, py * side * 0.55, 0.84]
+        cp(1.65, vBody, 0.92), cp(-0.92, vBody, 0.90), cp(-0.92, vIn, 1.00), cp(1.55, vIn, 1.03),
+        [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.18, 0.52, 0, [px * side * 0.55, py * side * 0.55, 0.84]
+      );
+      // Sloped side glass & rear quarter C-pillar above beltline
+      dynOpaque.quadAutoNorm(
+        cp(1.45, vIn, 1.03), cp(-0.34, vIn, 1.00), cp(-0.08, vRoof, 1.44), cp(1.30, vRoof, 1.45),
+        [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_GLASS, glassCol, 0.08, 0.82, 0, [px * side * 0.92, py * side * 0.92, 0.38]
+      );
+      dynOpaque.quadAutoNorm(
+        cp(-0.34, vIn, 1.00), cp(-0.56, vIn, 0.98), cp(-0.22, vRoof, 1.44), cp(-0.08, vRoof, 1.44),
+        [0, 1], [1, 1], [1, 0], [0, 0], TEX.CAR_PAINT, bluePaint, 0.20, 0.48, 0, [px * side * 0.88, py * side * 0.88, 0.46]
       );
       // Chrome window beltline + front & rear door handles (key real-life parking reference cues!)
       dynOpaque.quad(
-        cp(1.58, vBody + side * 0.008, 0.90), cp(-0.62, vBody + side * 0.008, 0.89),
-        cp(-0.62, vBody + side * 0.008, 0.93), cp(1.58, vBody + side * 0.008, 0.94),
+        cp(1.58, vBody + side * 0.008, 0.89), cp(-0.62, vBody + side * 0.008, 0.88),
+        cp(-0.62, vBody + side * 0.008, 0.92), cp(1.58, vBody + side * 0.008, 0.93),
         px * side, py * side, 0, [0, 0], [1, 0], [1, 1], [0, 1], -1, chrome, 0.10, 0.95
       );
       for (const [uA, uB] of [[0.76, 0.50], [1.48, 1.24]]) {
@@ -6860,29 +7123,16 @@
     targetCtx.translate(x0, y0);
     targetCtx.drawImage(glC, 0, glC.height - H, W, H, 0, 0, W, H);
 
-    // Optional crisp 2D mirror framing & glass reflection sheen overlays
+    // Optional subtle copper rear-window defroster lines & anti-glare mirror glass sheen
+    // (C-pillars, headrests, brake light & trunk deck are now real 3D WebGL geometry!)
     if (opts.rearWindowFrame) {
-      targetCtx.fillStyle = 'rgba(8, 12, 18, 0.78)';
-      targetCtx.beginPath();
-      targetCtx.moveTo(0, 0); targetCtx.lineTo(W * 0.085, 0); targetCtx.lineTo(W * 0.035, H); targetCtx.lineTo(0, H);
-      targetCtx.closePath(); targetCtx.fill();
-      targetCtx.beginPath();
-      targetCtx.moveTo(W, 0); targetCtx.lineTo(W * 0.915, 0); targetCtx.lineTo(W * 0.965, H); targetCtx.lineTo(W, H);
-      targetCtx.closePath(); targetCtx.fill();
-      // Subtle rear-window defroster lines in center mirror
-      targetCtx.strokeStyle = 'rgba(210, 130, 80, 0.12)';
-      targetCtx.lineWidth = Math.max(1, H * 0.009);
-      for (let ry = 0.22; ry <= 0.78; ry += 0.14) {
+      targetCtx.strokeStyle = 'rgba(210, 130, 80, 0.10)';
+      targetCtx.lineWidth = Math.max(1, H * 0.008);
+      for (let ry = 0.24; ry <= 0.74; ry += 0.15) {
         targetCtx.beginPath();
-        targetCtx.moveTo(W * 0.07, H * ry);
-        targetCtx.lineTo(W * 0.93, H * ry);
+        targetCtx.moveTo(W * 0.10, H * ry);
+        targetCtx.lineTo(W * 0.90, H * ry);
         targetCtx.stroke();
-      }
-      targetCtx.fillStyle = '#0c121b';
-      targetCtx.fillRect(0, H * 0.87, W, H * 0.13);
-      if (state.car.braking) {
-        targetCtx.fillStyle = 'rgba(239, 68, 68, 0.92)';
-        targetCtx.fillRect(W * 0.44, H * 0.88, W * 0.12, H * 0.045);
       }
     }
     if (opts.mirrorGlass) {
@@ -7709,14 +7959,15 @@
       }
     }
 
-    // Fallback Canvas 2D: real 3D projected front hood matching exact collision bounds (u = CAR.FRONT_U)
+    // Fallback Canvas 2D: real 3D projected front hood & rear trunk matching exact collision bounds
     if (opts.isDriverEye) {
       const { rx, ry, theta } = state.car;
       const fx = Math.cos(theta), fy = Math.sin(theta), px = -fy, py = fx;
       function hp(u, v, z) { return [rx + fx * u + px * v, ry + fy * u + py * v, z]; }
-      const hw = CAR.HALF_W, u0 = 1.65, uF = CAR.FRONT_U;
-      draw3DPoly(ctx, cam, W, H, focal, [hp(u0, -hw, 0.85), hp(u0, hw, 0.85), hp(uF, hw, 0.68), hp(uF, -hw, 0.68)], '#2458d4', '#60a5fa', 1.2);
-      draw3DPoly(ctx, cam, W, H, focal, [hp(uF, -hw, 0.22), hp(uF, hw, 0.22), hp(uF, hw, 0.68), hp(uF, -hw, 0.68)], '#111827');
+      const hw = CAR.HALF_W;
+      draw3DPoly(ctx, cam, W, H, focal, [hp(2.08, -hw, 0.86), hp(2.08, hw, 0.86), hp(CAR.FRONT_U, hw, 0.68), hp(CAR.FRONT_U, -hw, 0.68)], '#2458d4', '#60a5fa', 1.2);
+      draw3DPoly(ctx, cam, W, H, focal, [hp(CAR.FRONT_U, -hw, 0.22), hp(CAR.FRONT_U, hw, 0.22), hp(CAR.FRONT_U, hw, 0.68), hp(CAR.FRONT_U, -hw, 0.68)], '#111827');
+      draw3DPoly(ctx, cam, W, H, focal, [hp(-0.44, -hw, 0.90), hp(-0.44, hw, 0.90), hp(CAR.REAR_U, hw, 0.85), hp(CAR.REAR_U, -hw, 0.85)], '#2458d4', '#60a5fa', 1.2);
     }
 
     // Subtle mirror/window glass reflection tint
@@ -7737,7 +7988,7 @@
     render3DScene(ctx, 0, 0, canvas.width, canvas.height, cam, opts);
   }
 
-  /* 360-Degree Seamless Single-Camera In-Car Cockpit Renderer (Zero Horizon/Perspective Seam!) */
+  /* 360-Degree True 3D In-Car Cockpit Renderer (Real 3D Pillars, Roof, Sills, Hood & Trunk — Zero Fake 2D Cutouts!) */
   function renderCabinFirstPerson(canvas) {
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
@@ -7759,270 +8010,73 @@
     const focal = Math.max(hFocal, minVFocal);
     const dpr = Math.max(1, W / Math.max(1, canvas.clientWidth || W));
 
-    // 1. Render ONE unified, continuous, distortion-free 3D world + exact 3D front hood from the driver's eye!
-    const [ex, ey] = carWorld(1.34, -0.34);
+    // 1. Render ONE unified, true-3D world + full 3D cabin interior (pillars, roof, dash, sills, hood, trunk) from driver's eye!
+    const [ex, ey] = carWorld(1.24, -0.26);
     const camYaw = theta + (headYaw * Math.PI / 180);
-    const cam = makeCamera(ex, ey, 1.32, camYaw, -5.5 * Math.PI / 180, fovDeg, false);
+    const cam = makeCamera(ex, ey, 1.30, camYaw, -5.5 * Math.PI / 180, fovDeg, false);
     render3DScene(ctx, 0, 0, W, H, cam, { isDriverEye: true, focalOverride: focal });
 
-    function wrap180(d) {
-      return ((d + 180) % 360 + 360) % 360 - 180;
+    // Helper: exact 3D-to-screen projection matching WebGL camera for crisp window labels & rear defroster lines!
+    function proj3D(u, v, z) {
+      const [wx, wy] = carWorld(u, v);
+      const c = worldToCam(cam, wx, wy, z);
+      if (c.depth <= 0.12) return null;
+      return {
+        x: W * 0.5 + (c.rx / c.depth) * focal,
+        y: H * 0.5 - (c.up / c.depth) * focal,
+        depth: c.depth,
+      };
     }
 
-    // Exact perspective screen X matching the unified 3D camera!
-    function projX(deg) {
-      const d = wrap180(deg - headYaw);
-      if (d >= 83) return W * 6;
-      if (d <= -83) return -W * 6;
-      return W * 0.5 + Math.tan(d * Math.PI / 180) * focal;
-    }
-
-    // Six real sedan window cutouts aligned to exact 3D azimuths around the cabin
-    const panes = [
-      { id: 'front',      label: '前挡风玻璃', aMin: -39,  aMax: 39,   yTopL: 0.085, yTopR: 0.085, yBotL: 0.805, yBotR: 0.805, topSlantL: 2.6,  topSlantR: -2.6 },
-      { id: 'leftFront',  label: '左前车窗',   aMin: -99,  aMax: -44,  yTopL: 0.115, yTopR: 0.105, yBotL: 0.72,  yBotR: 0.755, topSlantL: 0,    topSlantR: 2.6 },
-      { id: 'rightFront', label: '右前车窗',   aMin: 44,   aMax: 99,   yTopL: 0.105, yTopR: 0.115, yBotL: 0.755, yBotR: 0.72,  topSlantL: -2.6, topSlantR: 0 },
-      { id: 'leftRear',   label: '左后车窗',   aMin: -144, aMax: -106, yTopL: 0.145, yTopR: 0.12,  yBotL: 0.67,  yBotR: 0.71,  topSlantL: 2.2,  topSlantR: 0 },
-      { id: 'rightRear',  label: '右后车窗',   aMin: 106,  aMax: 144,  yTopL: 0.12,  yTopR: 0.145, yBotL: 0.71,  yBotR: 0.67,  topSlantL: 0,    topSlantR: -2.2 },
-      { id: 'rear',       label: '后挡风玻璃', aMin: 154,  aMax: 206,  yTopL: 0.165, yTopR: 0.165, yBotL: 0.64,  yBotR: 0.64,  topSlantL: 3.0,  topSlantR: -3.0 },
-    ];
-
-    // Compute visible glass polygons in exact screen coordinates
-    const visiblePolys = [];
-    for (const p of panes) {
-      const dMin = wrap180(p.aMin - headYaw);
-      const dMax = wrap180(p.aMax - headYaw);
-      // Skip panes completely behind camera or wrapping behind
-      const cDeg = p.id === 'rear' ? 180 : (p.aMin + p.aMax) * 0.5;
-      const dC = wrap180(cDeg - headYaw);
-      const halfA = (p.aMax - p.aMin) * 0.5;
-      if (Math.abs(dC) > 68 + halfA) continue;
-
-      const xL = projX(p.aMin);
-      const xR = projX(p.aMax);
-      if (xR <= -20 || xL >= W + 20 || xR <= xL) continue;
-
-      const tlX = projX(p.aMin + p.topSlantL), tlY = H * p.yTopL;
-      const trX = projX(p.aMax + p.topSlantR), trY = H * p.yTopR;
-      const brX = xR,                          brY = H * p.yBotR;
-      const blX = xL,                          blY = H * p.yBotL;
-
-      visiblePolys.push({ p, xL, xR, tlX, tlY, trX, trY, brX, brY, blX, blY });
-    }
-
-    // 2. Windshield Cowl & Resting Jointed Wiper Blades (real 3D hood is now rendered in WebGL at exact collision bounds!)
-    const pats = get2DPatterns(ctx);
-    const frontPoly = visiblePolys.find(v => v.p.id === 'front');
-    if (frontPoly) {
-      const { xL: fL, xR: fR, tlX, tlY, trX, trY, brX, brY, blX, blY } = frontPoly;
-      const fW = fR - fL;
-      const fMid = (fL + fR) * 0.5;
+    // 2. Subtle rear-window copper defroster lines projected accurately onto the real 3D rear glass plane!
+    const rTL = proj3D(-0.02, -0.68, 1.48);
+    const rTR = proj3D(-0.02,  0.68, 1.48);
+    const rBL = proj3D(-0.42, -0.78, 0.96);
+    const rBR = proj3D(-0.42,  0.78, 0.96);
+    if (rTL && rTR && rBL && rBR) {
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(tlX, tlY); ctx.lineTo(trX, trY); ctx.lineTo(brX, brY); ctx.lineTo(blX, blY);
-      ctx.closePath();
-      ctx.clip();
-
-      // Dark cowl plastic louver strip at base of windshield
-      ctx.fillStyle = '#0a0e14';
-      ctx.fillRect(fL, H * 0.785, fW, H * 0.04);
-
-      // Detailed resting twin wiper arms & rubber blades
-      ctx.strokeStyle = '#070a10';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = Math.max(3, 3.6 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.13, H * 0.788);
-      ctx.quadraticCurveTo(fL + fW * 0.34, H * 0.761, fMid + fW * 0.03, H * 0.778);
-      ctx.moveTo(fMid + fW * 0.06, H * 0.785);
-      ctx.quadraticCurveTo(fR - fW * 0.26, H * 0.767, fR - fW * 0.11, H * 0.783);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-      ctx.lineWidth = Math.max(1, 1.1 * dpr);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 3. Subtle side-glass tint & rear-window copper defroster heater lines
-    for (const v of visiblePolys) {
-      if (v.p.id === 'front') continue;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(v.tlX, v.tlY); ctx.lineTo(v.trX, v.trY); ctx.lineTo(v.brX, v.brY); ctx.lineTo(v.blX, v.blY);
-      ctx.closePath();
-      ctx.clip();
-      const tint = ctx.createLinearGradient(v.xL, v.tlY, v.xR, v.brY);
-      tint.addColorStop(0, 'rgba(148, 197, 255, 0.05)');
-      tint.addColorStop(1, 'rgba(15, 23, 42, 0.12)');
-      ctx.fillStyle = tint;
-      ctx.fillRect(v.xL, Math.min(v.tlY, v.trY), v.xR - v.xL, Math.max(v.blY, v.brY) - Math.min(v.tlY, v.trY));
-      if (v.p.id === 'rear') {
-        ctx.strokeStyle = 'rgba(205, 128, 72, 0.22)';
-        ctx.lineWidth = Math.max(1, 1.1 * dpr);
-        for (let t = 0.20; t <= 0.86; t += 0.11) {
-          const ly = v.tlY + (v.blY - v.tlY) * t;
+      ctx.strokeStyle = 'rgba(205, 128, 72, 0.18)';
+      ctx.lineWidth = Math.max(1, 1.0 * dpr);
+      for (let t = 0.18; t <= 0.86; t += 0.12) {
+        const u = -0.02 + (-0.42 - (-0.02)) * t;
+        const vMax = 0.68 + (0.78 - 0.68) * t;
+        const z = 1.48 + (0.96 - 1.48) * t;
+        const pA = proj3D(u, -vMax, z);
+        const pB = proj3D(u,  vMax, z);
+        if (pA && pB) {
           ctx.beginPath();
-          ctx.moveTo(v.xL, ly);
-          ctx.lineTo(v.xR, ly);
+          ctx.moveTo(pA.x, pA.y);
+          ctx.lineTo(pB.x, pB.y);
           ctx.stroke();
         }
       }
       ctx.restore();
     }
 
-    // 4. SOLID OPAQUE TEXTURED CABIN INTERIOR MASK (Woven headliner & pillar fabric + lighting!)
+    // 3. Compact window labels anchored directly to real 3D window sills (only shown for visible side/rear windows!)
+    const windowLabels = [
+      { label: '左前车窗', u: 1.46, v: -0.84, z: 0.99 },
+      { label: '右前车窗', u: 1.46, v:  0.84, z: 0.99 },
+      { label: '左后车窗', u: 0.25, v: -0.84, z: 0.99 },
+      { label: '右后车窗', u: 0.25, v:  0.84, z: 0.99 },
+      { label: '后挡风玻璃', u: -0.40, v: 0.0, z: 1.02 },
+    ];
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(-10, -10, W + 20, H + 20);
-    for (const v of visiblePolys) {
-      ctx.moveTo(v.tlX, v.tlY);
-      ctx.lineTo(v.trX, v.trY);
-      ctx.lineTo(v.brX, v.brY);
-      ctx.lineTo(v.blX, v.blY);
-      ctx.closePath();
+    ctx.font = `700 ${Math.round(10 * dpr)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const wl of windowLabels) {
+      const p = proj3D(wl.u, wl.v, wl.z);
+      if (!p || p.x < 44 * dpr || p.x > W - 44 * dpr || p.y < 30 * dpr || p.y > H - 24 * dpr) continue;
+      const bw = 64 * dpr, bh = 18 * dpr;
+      ctx.fillStyle = 'rgba(7, 10, 16, 0.66)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - bw * 0.5, p.y - bh * 0.5, bw, bh, 5 * dpr);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+      ctx.fillText(wl.label, p.x, p.y);
     }
-    ctx.fillStyle = pats.fabric || '#0e141f';
-    ctx.fill('evenodd');
-    const cabinGrad = ctx.createLinearGradient(0, 0, 0, H);
-    cabinGrad.addColorStop(0, 'rgba(26, 34, 48, 0.58)');
-    cabinGrad.addColorStop(0.15, 'rgba(12, 18, 28, 0.45)');
-    cabinGrad.addColorStop(0.75, 'rgba(8, 13, 21, 0.65)');
-    cabinGrad.addColorStop(1, 'rgba(4, 7, 12, 0.88)');
-    ctx.fillStyle = cabinGrad;
-    ctx.fill('evenodd');
     ctx.restore();
-
-    // 5. Realistic black ceramic frit glass border, weatherstripping gaskets & window labels
-    for (const v of visiblePolys) {
-      ctx.save();
-      ctx.strokeStyle = '#04060a';
-      ctx.lineWidth = Math.max(4.5, 5.4 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(v.tlX, v.tlY); ctx.lineTo(v.trX, v.trY); ctx.lineTo(v.brX, v.brY); ctx.lineTo(v.blX, v.blY);
-      ctx.closePath();
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
-      ctx.lineWidth = Math.max(1, 1.2 * dpr);
-      ctx.stroke();
-
-      if (v.p.id !== 'front') {
-        // Soft-touch leather door-sill ledge & satin chrome window trim
-        ctx.strokeStyle = 'rgba(186, 198, 212, 0.34)';
-        ctx.lineWidth = Math.max(2, 2.3 * dpr);
-        ctx.beginPath();
-        ctx.moveTo(v.blX, v.blY + 2.5 * dpr);
-        ctx.lineTo(v.brX, v.brY + 2.5 * dpr);
-        ctx.stroke();
-
-        // Compact window label neatly tucked near lower sill (visible part of pane)
-        const visL = Math.max(0, v.blX), visR = Math.min(W, v.brX);
-        if (visR - visL > 68 * dpr) {
-          const lx = (visL + visR) * 0.5 - 32 * dpr;
-          const ly = Math.min(v.blY, v.brY) - 24 * dpr;
-          ctx.fillStyle = 'rgba(7, 10, 16, 0.68)';
-          ctx.beginPath();
-          ctx.roundRect(lx, ly, 64 * dpr, 18 * dpr, 5 * dpr);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
-          ctx.font = `700 ${Math.round(10 * dpr)}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(v.p.label, lx + 32 * dpr, ly + 9 * dpr);
-        }
-      }
-      ctx.restore();
-    }
-
-    // 6. Textured Leather-Grain Dashboard Binnacle, Stitching, Defrost Vents & Sun Visors
-    if (frontPoly) {
-      const { xL: fL, xR: fR } = frontPoly;
-      const fW = fR - fL;
-      const fMid = (fL + fR) * 0.5;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(fL - fW * 0.08, H);
-      ctx.lineTo(fL - fW * 0.05, H * 0.802);
-      ctx.quadraticCurveTo(fL + fW * 0.22, H * 0.758, fL + fW * 0.42, H * 0.806);
-      ctx.quadraticCurveTo(fL + fW * 0.72, H * 0.792, fR + fW * 0.05, H * 0.802);
-      ctx.lineTo(fR + fW * 0.08, H);
-      ctx.closePath();
-      ctx.fillStyle = pats.leather || '#141c2a';
-      ctx.fill();
-      const dashGrad = ctx.createLinearGradient(0, H * 0.76, 0, H);
-      dashGrad.addColorStop(0, 'rgba(38, 50, 70, 0.45)');
-      dashGrad.addColorStop(0.26, 'rgba(13, 19, 30, 0.52)');
-      dashGrad.addColorStop(1, 'rgba(5, 8, 14, 0.88)');
-      ctx.fillStyle = dashGrad;
-      ctx.fill();
-
-      // Subtle top-of-dash defrost air vent grille + leather contrast stitching
-      ctx.fillStyle = 'rgba(4, 7, 12, 0.65)';
-      ctx.beginPath();
-      ctx.roundRect(fMid - fW * 0.16, H * 0.806, fW * 0.32, H * 0.014, 3 * dpr);
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.30)';
-      ctx.lineWidth = Math.max(1.2, 1.4 * dpr);
-      ctx.setLineDash([4 * dpr, 3 * dpr]);
-      ctx.beginPath();
-      ctx.moveTo(fL + fW * 0.02, H * 0.834);
-      ctx.quadraticCurveTo(fMid, H * 0.818, fR - fW * 0.02, H * 0.834);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-
-      // Fabric-wrapped sun visors on ceiling above front windshield
-      ctx.save();
-      ctx.fillStyle = pats.fabric || '#1b2436';
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = Math.max(1, 1.1 * dpr);
-      ctx.beginPath();
-      ctx.roundRect(fL + fW * 0.07, H * 0.020, fW * 0.30, H * 0.052, 4 * dpr);
-      ctx.roundRect(fR - fW * 0.37, H * 0.020, fW * 0.30, H * 0.052, 4 * dpr);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(28, 38, 54, 0.45)';
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 7. Leather Rear Headrests & High-Mount LED Stop Lamp (when rear window is in view)
-    const rearPoly = visiblePolys.find(v => v.p.id === 'rear');
-    if (rearPoly) {
-      const { xL: rL, xR: rR } = rearPoly;
-      const rW = rR - rL;
-      const rMid = (rL + rR) * 0.5;
-      ctx.save();
-      ctx.fillStyle = pats.leather || '#111827';
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
-      ctx.lineWidth = 1.2 * dpr;
-      ctx.beginPath();
-      ctx.roundRect(rL + rW * 0.10, H * 0.60, rW * 0.22, H * 0.18, 12 * dpr);
-      ctx.roundRect(rR - rW * 0.32, H * 0.60, rW * 0.22, H * 0.18, 12 * dpr);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = state.car.braking ? '#ff3b3b' : '#450a0a';
-      ctx.fillRect(rMid - rW * 0.11, H * 0.648, rW * 0.22, H * 0.024);
-      ctx.restore();
-    }
-
-    // 8. Soft 3D cylindrical fabric highlight bevel along A/B/C pillars
-    const pillarAngles = [-41.5, 41.5, -102.5, 102.5, -149, 149];
-    for (const pa of pillarAngles) {
-      const dp = wrap180(pa - headYaw);
-      if (Math.abs(dp) > 58) continue;
-      const isA = Math.abs(pa) < 50;
-      const xBot = projX(pa);
-      const xTop = projX(pa + (isA ? (pa < 0 ? 2.6 : -2.6) : 0));
-      ctx.strokeStyle = 'rgba(186, 200, 218, 0.17)';
-      ctx.lineWidth = Math.max(2.5, 3.2 * dpr);
-      ctx.beginPath();
-      ctx.moveTo(xTop, H * 0.085);
-      ctx.lineTo(xBot, H * 0.78);
-      ctx.stroke();
-    }
   }
 
   function renderAll3DViews() {
@@ -8043,7 +8097,7 @@
 
     const leftCam = makeCamera(lmx, lmy, 1.07, theta + Math.PI + 0.16, sidePitch, 48, true);
     const rightCam = makeCamera(rmx, rmy, 1.07, theta + Math.PI - 0.16, sidePitch, 48, true);
-    const centerCam = makeCamera(cmx, cmy, 1.28, theta + Math.PI, -4.5 * Math.PI / 180, 56, true);
+    const centerCam = makeCamera(cmx, cmy, 1.34, theta + Math.PI, -5.5 * Math.PI / 180, 56, true);
 
     if (state.viewMode === 'split' || state.viewMode === 'cockpit') {
       renderCabinFirstPerson(dom.windshieldCanvas);
@@ -8051,9 +8105,9 @@
       render3DView(dom.rightMirrorCanvas, rightCam, { ownBodySide: 1, mirrorGlass: true });
       render3DView(dom.centerMirrorCanvas, centerCam, { rearWindowFrame: true, mirrorGlass: true });
 
-      const [bx, by] = carWorld(CAR.REAR_U - 0.05, 0);
-      const backupCam = makeCamera(bx, by, 0.80, theta + Math.PI, -24 * Math.PI / 180, 102, true);
-      render3DView(dom.backupCamCanvas, backupCam, { backupGuides: true });
+      const [bx, by] = carWorld(CAR.REAR_U + 0.15, 0);
+      const backupCam = makeCamera(bx, by, 0.84, theta + Math.PI, -28 * Math.PI / 180, 106, true);
+      render3DView(dom.backupCamCanvas, backupCam, { backupGuides: true, backupBumper: true });
     } else if (state.viewMode === 'topdown') {
       render3DView(dom.floatLeftMirror, leftCam, { ownBodySide: -1, mirrorGlass: true });
       render3DView(dom.floatCenterMirror, centerCam, { rearWindowFrame: true, mirrorGlass: true });
